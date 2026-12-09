@@ -38,7 +38,7 @@ export function MapView({ pins, selectedId, showsUserLocation, colorScheme, onSe
   const scale = size.height / region.latitudeDelta
   const lonScale = scale * Math.cos((region.latitude * Math.PI) / 180)
   const place = (lat: number, lon: number) => ({ x: size.width / 2 + (lon - region.longitude) * lonScale, y: size.height / 2 - (lat - region.latitude) * scale })
-  const css: CSSProperties = { ...layoutCss(layout as never), ...styleCss(style as never), overflow: 'hidden', background: dark ? '#1d2126' : '#ece9e2', backgroundImage: `linear-gradient(${dark ? '#2a2f35' : '#dedad1'} 1px, transparent 1px), linear-gradient(90deg, ${dark ? '#2a2f35' : '#dedad1'} 1px, transparent 1px)`, backgroundSize: '48px 48px' }
+  const css: CSSProperties = { ...layoutCss(layout as never), ...styleCss(style as never), overflow: 'hidden', isolation: 'isolate', background: dark ? '#1d2126' : '#ece9e2', backgroundImage: `linear-gradient(${dark ? '#2a2f35' : '#dedad1'} 1px, transparent 1px), linear-gradient(90deg, ${dark ? '#2a2f35' : '#dedad1'} 1px, transparent 1px)`, backgroundSize: '48px 48px' }
   const position = showsUserLocation === true ? position_() : undefined
   return (
     <div ref={box} className="nv" style={css}>
