@@ -1,0 +1,146 @@
+# Bicing (Barcelona) — reverse-engineered API map
+
+Explored 2026-12-09 from public web surfaces only (bicing.barcelona, zonausuaris.smou.cat JS bundles, live probing).
+Bicing no longer has its own app: rentals happen in the **SMOU** app (`cat.bcn.smoubcn`), run by BSM.
+The bike/dock hardware and back office are **PBSC** (`publicbikesystem.net`).
+
+```
+            ┌───────────────── public, no auth ─────────────────┐
+ client ──► barcelona.publicbikesystem.net/customer/gbfs/v2/...    (PBSC GBFS 2.3)
+        ──► www.bicing.barcelona/get-stations                      (website map feed)
+        ──► api.bsmsa.eu/.../bicing-api/bicing-dispo/*             (availability predictions)
+            ┌───────────────── SMOU account (OAuth2) ───────────┐
+        ──► api.bsmsa.eu/ext/srvl/bsm/maas/app/v5/*                (account, Bicing via /pbscproxy)
+        ──► api.bsmsa.eu/ext/srvl/bsm/maas/app/{bicing-api,payments-api,endolla-api}/*
+                                     │
+                                     └── /pbscproxy/* ──► PBSC customer API (needs API key, not exposed)
+```
+
+## 1. Public, no auth (verified working)
+
+### PBSC GBFS 2.3 — `https://barcelona.publicbikesystem.net/customer/gbfs/v2/`
+`gbfs.json` is the index. Languages: `en`, `fr`, `ca`, `es`. `ttl` is 0; the data refreshes about once a minute.
+
+| feed | notes |
+|---|---|
+| `{lang}/station_information` | 548 stations. Includes `lat/lon`, `capacity`, `physical_configuration`, `_bluetooth_id`, `_ride_code_support`, `rental_methods` |
+| `{lang}/station_status` | `num_bikes_available`, `num_docks_available`, `vehicle_types_available[]`, `is_renting/is_returning` |
+| `{lang}/vehicle_types` | Barcelona uses `ICONIC`/`FIT` (mechanical) and `BOOST`/`EFIT` (e-bike) |
+| `{lang}/system_pricing_plans` | 20 plans (Tarifa Plana €50, per-minute rates, …) |
+| `{lang}/system_information` | Includes `_vehicle_count` (≈3k mechanical / 5k e-bike) |
+| `{lang}/system_regions`, `geofencing_zones` | Empty |
+
+### Website map feed — `GET https://www.bicing.barcelona/get-stations`
+Same stations as GBFS in a flat shape: `bikes`, `electrical_bikes`, `mechanical_bikes`, `slots`, `status`, and `obcn` (the Open Data BCN id).
+
+### Availability predictions (the Smou "predictive" feature, by Qucit)
+`GET https://api.bsmsa.eu/ext/srvl/bsm/maas/app/bicing-api/bicing-dispo/probability-predictions?timestamp=2026-12-09T20:00:00Z`
+`GET …/bicing-dispo/occupation-predictions?timestamp=…`
+
+- `timestamp` **must be ISO-8601**. Epoch values return 500.
+- Works for any future time I tried (+15 min to +24 h).
+- Response: `{"data":[{"station_id":"335","values":[{"value":0.89,"timestamp":"…"}]}]}` for 559 stations.
+- `probability` is a 0–1 chance. `occupation` is a predicted count.
+- The app buckets results as low <39% ≤ medium <74% ≤ high (from `appInit` config).
+- Optional `category=` param: every value I guessed returned 500.
+
+### Other anonymous SMOU endpoints (`…/maas/app/v5`)
+`/appInit` (feature flags and config), `/webInit`, `/cities`, `/countries`, `/services`, `/zoneTypes`, `/htmlParams`.
+
+## 2. Auth — SMOU OAuth2 (verified client creds, no real account tested)
+
+```
+POST https://api.bsmsa.eu/ext/srvl/bsm/maas/app/v5/oauth/token
+Authorization: Basic base64("web:secret")        # public web client, hardcoded in the bundle
+x-app-version: zu_smou-6.0.0
+Content-Type: application/x-www-form-urlencoded
+
+client_id=web&grant_type=password&username=<email>&password=<pwd>
+# refresh: client_id=web&grant_type=refresh_token&refresh_token=<rt>
+```
+- Wrong user: `404 {"errorCode":"error_201","message":"Invalid user or password"}`. This means the client was accepted.
+- Wrong client secret: 401.
+- Tokens are JWTs (RSA/HS256). Send `Authorization: Bearer <access_token>` on every call.
+- The JWT carries the userId that `/users/{id}/…` paths need.
+- 2FA exists: `POST /verificationCode?action=…`.
+
+## 3. Authenticated endpoints (from the JS bundles; paths and methods only, untested without an account)
+
+Base `…/maas/app/v5` unless noted.
+
+**Bicing-specific**
+| method | path | what |
+|---|---|---|
+| GET | `/pbscproxy/keys` | your Bicing cards/keys |
+| POST | `/pbscproxy/keys/{id}/activate` · `/assign` · `/deactivate` · `/disable` | card management |
+| GET | `/pbscproxy/subscriptions` | Bicing plans |
+| PATCH | `/pbscproxy/subscription/{id}/autorenew` (base `bicing-api`) | toggle autorenew |
+| POST | `/pbscproxy/purchaseProduct` | buy a plan |
+| GET | `/pbscproxy/stats` | ride statistics |
+| GET/PUT | `/bicing/info/{userId}` (base `bicing-api`) | Bicing profile info |
+| POST | `/users/{id}/bicing` | enrol in Bicing |
+| — | `/bicing/minors` | minors' accounts |
+
+**Account / general**
+`/oauth/me`, `/oauth/logout`, `/oauth/password`, `/oauth/resetPwd`, `/users/{id}` (`/detailed`, `/services`, `/paymentStatus`, `/terms`, `/legal`, `/avatar`), `/accounts`, `/movements` (`/{id}/detailed`), `/transactions`, `/tickets…`, `/monthlyExtracts/{y}/{m}`, `/creditcards…`, `/payment/creditcard…`, `/incidences` (`/subjects`, `/logs`), `/services/all/status`, `/subscriptions-v2`, `/vehicles…`, `/veCards…`.
+
+## 4. Captured from the SMOU iOS app (v6.16.0, 2026-12-09, via mitmproxy)
+
+There is no certificate pinning; all of this was seen in clear.
+
+### App login (two-step, with a verification code)
+Common headers:
+```
+Authorization: Basic base64("app_P1:<APP_CLIENT_SECRET>")   # app client, static
+x-deviceId: i-iPhone14,5
+Content-Type: application/x-www-form-urlencoded
+```
+1. `POST …/v5/oauth/verification`
+   Form: `client_id=app_P1&username=<email>&password=<pwd>&device=i-iPhone14,5&appMobileId=<uuid>`
+   Returns `{"verificationCodeProcess":…, "verificationPass":null, "needsChangePass":false}`. A verification code is sent to the user.
+2. `POST …/v5/oauth/token`
+   Form: `grant_type=password&client_id=app_P1&username=…&password=…&verificationPass=<code>&appMobileId=<uuid>`
+   Returns `access_token` and `refresh_token`. The access token is a JWT from `iss: sso.smou.cat`, `expires_in` 86399 (24 h), and carries the `userId`.
+
+The `web:secret` client (section 2) skips step 1. Whether it can skip it for accounts with 2FA is untested.
+`POST /v5/notificationSender/register {pushToken, deviceType:"i", appVersion:"i-6.16.0", locale}` registers the device for push notifications.
+
+### PBSC customer API: the same SMOU token works here
+```
+GET https://barcelona.publicbikesystem.net/customer/v3/<path>
+Authorization: Bearer <SMOU access_token>
+x-api-key: <PBSC_API_KEY>     # static, built into the app
+```
+| path | returns |
+|---|---|
+| `/profile` | PBSC account (id = `cometId`), plan, details |
+| `/profile/trips?open=True&period=thismonth` | `{tripCount, trips[]}`. The app polls this about every 15 s to detect an active ride |
+| `/profile/keys` | `[{msnbc, msnemb, type, activationStatus}]` (Bicing card or virtual key) |
+| `/profile/subscriptions` | `[{id, planId, planName, type, startTime, endTime, maxBikes, status, autoRenew, …}]` |
+
+### SMOU endpoints seen (Bearer token)
+- `GET /v5/users/{id}/runapp`: startup bundle (user, active services, unpaid flags, unread count).
+- `POST /v5/appInit {appVersion, lastAccess, deviceType}`; `GET /v5/appInit?client_id=app&version=20`.
+- `GET /v5/services/all/status`: includes `Bicing: {active, cometId, planId, status, suspended, virtualKey}`.
+- `GET /v5/subscriptions?serviceId=4`: Bicing subscription (`subscriptionId`, `planId`, dates, amount).
+- `GET /v5/tickets?max=80&sort=startDate`: charge and ticket history across services.
+- `GET /v5/users/{id}`, `/v5/users/{id}/services/`, `/v5/users/{id}/legal/bsm`, `/v5/vehicles?userId=`, `/v5/notifications/unreads`.
+- `GET /v5/incidences/subjects?serviceId=4&version=4`: incident categories (4 = Bicing).
+- `GET bicing-api/bicing/info/{userId}`: `{cometId, planId, planName, startTime, endTime, status, autoRenew, virtualKey, vinculationStatus}`.
+- `GET bicing-api/relink/status?userId=`: returns 404 when there's nothing to relink.
+- `GET payments-api/creditcards`, `bookmarks-api/bookmarks`, `settings-api/menus/active?version=6.16.0`.
+- `GET communications-api/warningMsg`, `communications-api/pop-ups`.
+
+### Map data (no auth needed)
+- `GET https://api.bsmsa.eu/ext/srvl/bsm/smou/maps/api-pois/bicing/stations/availability` returns 547 stations: `{stationId, obcn, bikesAvailable, mechanicalBikesAvailable, electricBikesAvailable, bikesDisabled, docksAvailable, docksDisabled, status, lastUpdate}`. The app polls it every 15 s.
+- `GET https://api.bsmsa.eu/ext/srvl/bsm/smou/maps/geoserver/maas/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=maas:POI_BICING_V1&outputFormat=application/json` returns GeoJSON. `POI_AMBICI_V1` is the AMBici (metropolitan nextbike) network. This is the GeoServer the `map.layer.*` configs point at.
+
+## 5. Not found yet: unlock / ride / reservation
+
+Unlocking a bike, the active trip, ride history, and e-bike reservation all live **only in the native SMOU app**, not in the web bundles.
+Clues:
+- GBFS exposes `_bluetooth_id` and `_ride_code_support` per station, so the unlock is probably BLE or a ride code typed at the dock.
+- `/pbscproxy/*` suggests SMOU proxies these calls to the PBSC customer API. PBSC's own `/customer/*` API returns `INVALID_API_KEY` without the app's key.
+
+The capture (section 4) confirms that ride state lives at PBSC: the app polls `customer/v3/profile/trips?open=True`.
+Unlock and reservation are expected under `customer/v3/…` as well, possibly with a BLE step. Both are pending a real ride through the capture proxy.
