@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "bicingkit"
+  ],
+  "apple": {
+    "moduleName": "BicingKit"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "bicingkit"
+    ],
+    "cxxLibName": "BicingKit"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}
