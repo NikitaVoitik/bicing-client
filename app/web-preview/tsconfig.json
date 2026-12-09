@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "noEmit": true,
+    "paths": { "@react-navigation/*": ["../node_modules/.bun/nitro-ui-navigation@0.4.0+17530ac01dea6b83/node_modules/@react-navigation/*"] }
+  },
+  "include": ["*.ts", "*.tsx", "shim"]
+}

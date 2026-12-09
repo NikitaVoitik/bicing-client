@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ScrollView, ScrollViewContent, View, useSafeAreaInsets } from 'nitro-ui-renderer'
 import { useNavigation } from 'nitro-ui-navigation'
+import { useRideBannerSpace } from '../features/ride/RideBanner'
 import { useTextScale } from '../lib/textScale'
 import { gutter, useTheme } from '../theme'
 import { RoundButton } from './Basics'
@@ -52,7 +53,8 @@ export function Screen({ children, title, large = false, subtitle, back, onBack,
   const top = inSheet ? 14 : insets.top
   const showBack = back ?? (tabbed === false && large === false)
   const goBack = onBack ?? (() => navigation.goBack())
-  const bottomSpace = keyboard > 0 ? insets.bottom + keyboard : insets.bottom + (tabbed ? TAB_BAR_HEIGHT : 0)
+  const banner = useRideBannerSpace()
+  const bottomSpace = keyboard > 0 ? insets.bottom + keyboard : insets.bottom + (tabbed ? TAB_BAR_HEIGHT + banner : 0)
   const [footerHeight, setFooterHeight] = useState(0)
 
   const navBar =
@@ -94,7 +96,7 @@ export function Screen({ children, title, large = false, subtitle, back, onBack,
       )}
       {footer !== undefined ? <Footer onHeight={setFooterHeight}>{footer}</Footer> : null}
       {overlay}
-      <ToastHost tabOffset={tabbed ? TAB_BAR_HEIGHT : 0} dockOffset={footer !== undefined ? 66 : 0} dockHeight={footer !== undefined && footerHeight > 0 ? footerHeight : undefined} />
+      <ToastHost tabOffset={tabbed ? TAB_BAR_HEIGHT + banner : 0} dockOffset={footer !== undefined ? 66 : 0} dockHeight={footer !== undefined && footerHeight > 0 ? footerHeight : undefined} />
     </View>
   )
 }

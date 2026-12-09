@@ -12,6 +12,7 @@ import { gutter, radius, useTheme } from '../../theme'
 import { Chip, RoundButton, Segmented } from '../../ui/Basics'
 import { TAB_BAR_HEIGHT } from '../../ui/Screen'
 import { Txt } from '../../ui/Txt'
+import { useRideBannerSpace } from '../ride/RideBanner'
 import { buildPins } from './pins'
 
 const BARCELONA = { lat: 41.3887, lon: 2.17 }
@@ -30,6 +31,7 @@ export function MapTab() {
   const location = useLocation()
   const prefs = useMapPrefs()
   const map = useRef<MapRef>(null)
+  const banner = useRideBannerSpace()
   const [selected, setSelected] = useState<string | undefined>(undefined)
   const [now, setNow] = useState(() => Date.now())
 
@@ -105,7 +107,7 @@ export function MapTab() {
           </View>
         ) : null}
       </View>
-      <View layout={{ position: 'absolute', right: gutter, bottom: insets.bottom + TAB_BAR_HEIGHT + 16 }}>
+      <View layout={{ position: 'absolute', right: gutter, bottom: insets.bottom + TAB_BAR_HEIGHT + banner + 16 }}>
         <RoundButton name="locate" size={48} onPress={() => void centreOnMe()} />
       </View>
     </View>
