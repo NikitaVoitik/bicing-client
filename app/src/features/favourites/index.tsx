@@ -1,0 +1,1 @@
+export { FavouritesTab } from './FavouritesTab'

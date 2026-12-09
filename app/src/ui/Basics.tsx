@@ -255,7 +255,7 @@ export function Chip({ label, selected = false, onPress, sage = false, on = 'bg'
 }
 
 // A constant: the style diff compares shadow lists by identity.
-const SEGMENT_SHADOW = [{ offsetX: 0, offsetY: 1, blurRadius: 3, color: '#1C3A2F24' }]
+const SEGMENT_SHADOW = [{ offsetX: 0, offsetY: 1, blurRadius: 3, color: '#00000024' }]
 
 export type Option<T> = { value: T; label: string }
 

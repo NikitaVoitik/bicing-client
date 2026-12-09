@@ -1,5 +1,6 @@
 internal import Foundation
 internal import NitroModules
+internal import NitroUIRenderer
 internal import Security
 internal import UIKit
 
@@ -55,6 +56,36 @@ final class HybridDevice: HybridDeviceSpec {
   static func fontScale() throws -> Double {
     let scaled = UIFontMetrics(forTextStyle: .body).scaledValue(for: 100, compatibleWith: UIScreen.main.traitCollection)
     return Double(scaled) / 100
+  }
+
+  // MARK: Foreground
+
+  private static var onActiveChange: (any Callback<Bool, Void>)?
+  private static var observers: [NSObjectProtocol] = []
+  private static var active = true
+
+  static func isActive() throws -> Bool {
+    if Thread.isMainThread { return UIApplication.shared.applicationState == .active }
+    return active
+  }
+
+  static func setOnActiveChange(callback: (any Callback<Bool, Void>)?) throws {
+    onActiveChange = callback
+    guard observers.isEmpty else { return }
+    let center = NotificationCenter.default
+    let tell: (Bool) -> Void = { value in
+      active = value
+      guard let callback = onActiveChange else { return }
+      do {
+        try callback.callSync(value)
+      } catch {
+        UIErrorHandler.report(error)
+      }
+    }
+    observers = [
+      center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in tell(true) },
+      center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in tell(false) },
+    ]
   }
 
   // MARK: Haptics

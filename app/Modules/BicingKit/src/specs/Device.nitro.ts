@@ -20,6 +20,10 @@ export declare class Device extends HybridObject {
   static fontScale(): number
   /** A light selection tick. */
   static hapticSelection(): void
+  /** Whether the app is in the foreground and active. */
+  static isActive(): boolean
+  /** Replaces the callback told when the app becomes active (`true`) or leaves the foreground (`false`). */
+  static setOnActiveChange(callback: ((active: boolean) => void) | undefined): void
   /** An impact haptic. `strength`: 0 light, 1 medium, 2 heavy. */
   static hapticImpact(strength: number): void
 }
