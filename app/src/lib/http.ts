@@ -21,18 +21,31 @@ export function formBody(fields: Record<string, string>): string {
     .join('&')
 }
 
+/**
+ * Validators per URL for conditional GETs, with the body they describe. Only servers that send an `ETag` or
+ * `Last-Modified` get one, and a 304 answer returns the kept body. (Measured in December 2026: neither GBFS nor the SMOU
+ * feeds send validators, and both ignore `If-Modified-Since`, so this stays empty for them.)
+ */
+const validators = new Map<string, { etag?: string; lastModified?: string; body: unknown }>()
+
 /** Fetches and parses JSON. Throws `HttpError` for non-2xx answers and `NetworkError` when nothing came back. */
 export async function requestJson<T>(url: string, options: RequestOptions = {}): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 20000)
+  const method = options.method ?? 'GET'
+  const kept = method === 'GET' ? validators.get(url) : undefined
+  const conditional: Record<string, string> = {}
+  if (kept?.etag !== undefined) conditional['If-None-Match'] = kept.etag
+  if (kept?.lastModified !== undefined) conditional['If-Modified-Since'] = kept.lastModified
   let response: Awaited<ReturnType<typeof fetch>>
   try {
-    response = await fetch(url, { method: options.method ?? 'GET', headers: { Accept: 'application/json', ...options.headers }, body: options.body, signal: controller.signal })
+    response = await fetch(url, { method: method, headers: { Accept: 'application/json', ...conditional, ...options.headers }, body: options.body, signal: controller.signal })
   } catch (error) {
     throw new NetworkError(error instanceof Error ? error.message : 'No connection')
   } finally {
     clearTimeout(timer)
   }
+  if (response.status === 304 && kept !== undefined) return kept.body as T
   const text = await response.text()
   let body: unknown = text
   if (text.length > 0) {
@@ -43,6 +56,11 @@ export async function requestJson<T>(url: string, options: RequestOptions = {}):
     }
   } else body = undefined
   if (response.ok === false) throw new HttpError(response.status, body, serverMessage(body) ?? `HTTP ${response.status}`)
+  if (method === 'GET' && options.headers?.Authorization === undefined) {
+    const etag = response.headers.get('ETag') ?? undefined
+    const lastModified = response.headers.get('Last-Modified') ?? undefined
+    if (etag !== undefined || lastModified !== undefined) validators.set(url, { etag: etag, lastModified: lastModified, body: body })
+  }
   return body as T
 }
 

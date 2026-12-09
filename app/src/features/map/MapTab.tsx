@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { View, useColorScheme, useSafeAreaInsets } from 'nitro-ui-renderer'
 import { MapView, type MapRef } from 'app-bicingkit'
 import { getLocation, locate, useLocation } from '../../data/location'
+import { prefetchPredictions } from '../../data/predictions'
 import { setMapPrefs, useMapPrefs } from '../../data/prefs'
 import { useLiveRefresh, useStations } from '../../data/stations'
 import { ago } from '../../lib/format'
@@ -13,7 +14,6 @@ import { Chip, RoundButton, Segmented } from '../../ui/Basics'
 import { TAB_BAR_HEIGHT } from '../../ui/Screen'
 import { Txt } from '../../ui/Txt'
 import { useRideBannerSpace } from '../ride/RideBanner'
-import { buildPins } from './pins'
 
 const BARCELONA = { lat: 41.3887, lon: 2.17 }
 /** Closer than this to the city centre, the map opens on the owner's position. */
@@ -62,7 +62,12 @@ export function MapTab() {
     }
   }, [])
 
-  const pins = useMemo(() => buildPins(stations.info, stations.live, prefs.mode, prefs.ebikesOnly, theme), [stations.info, stations.live, prefs.mode, prefs.ebikesOnly, theme])
+  // After the first map render: predictions for every station, so a station sheet rarely waits for them.
+  useEffect(() => {
+    prefetchPredictions()
+  }, [])
+
+  const palette = useMemo(() => ({ good: theme.good, warn: theme.warn, bad: theme.bad, outline: theme.outline }), [theme])
 
   const centreOnMe = async (): Promise<void> => {
     const position = (await locate()) ?? getLocation().position
@@ -70,13 +75,17 @@ export function MapTab() {
     map.current?.setRegion({ latitude: position.lat, longitude: position.lon, latitudeDelta: STREET_SPAN, longitudeDelta: STREET_SPAN }, true)
   }
 
-  const status = stations.error !== undefined ? (stations.liveAt > 0 ? `${stations.error} · counts from ${ago(stations.liveAt, now)}` : stations.error) : stations.liveAt > 0 ? `Updated ${ago(stations.liveAt, now)}${stations.source === 'gbfs' ? ' · GBFS' : ''}` : stations.loading ? 'Loading stations' : ''
+  const status = stations.error !== undefined ? (stations.liveAt > 0 ? `${stations.error} · counts from ${ago(stations.liveAt, now)}` : stations.error) : stations.liveAt > 0 ? `Updated ${ago(stations.liveAt, now)}${stations.source === 'smou' ? ' · SMOU' : ''}` : stations.loading ? 'Loading stations' : ''
 
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.bg }}>
       <MapView
         ref={map}
-        pins={pins}
+        stations={stations.info}
+        counts={stations.live}
+        mode={prefs.mode}
+        ebikesOnly={prefs.ebikesOnly}
+        palette={palette}
         selectedId={selected}
         showsUserLocation={location.permission === 'granted'}
         colorScheme={scheme === 'dark' ? 'dark' : 'light'}

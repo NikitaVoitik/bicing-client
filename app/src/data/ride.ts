@@ -16,8 +16,14 @@ let state: RideState = { open: undefined, checkedAt: 0 }
 const listeners = new Set<() => void>()
 let timer: ReturnType<typeof setInterval> | undefined
 let inFlight = false
+/** When the last answer came; kept apart from `state` so an unchanged answer leaves the snapshot as it is. */
+let lastCheck = 0
 
+/** Emits only when the open ride changed, so a poll that finds the same answer re-renders nothing. */
 function set(next: RideState): void {
+  const same = next.open === state.open || (next.open !== undefined && state.open !== undefined && next.open.id === state.open.id && next.open.endedAt === state.open.endedAt && next.open.toStation === state.open.toStation)
+  lastCheck = next.checkedAt
+  if (same) return
   state = next
   for (const listener of [...listeners]) listener()
 }
@@ -45,7 +51,8 @@ export function rememberFirstTrip(raw: readonly unknown[]): void {
 }
 
 async function check(): Promise<void> {
-  if (inFlight || getSession() === undefined) return
+  // Starts and foreground switches can come close together: one answer serves them all.
+  if (inFlight || getSession() === undefined || Date.now() - lastCheck < RIDE_POLL_MS / 3) return
   inFlight = true
   try {
     const answer = await fetchTrips(true)
@@ -78,7 +85,7 @@ export function syncRideWatch(): void {
   if (getSession() !== undefined && isActive()) start()
   else {
     stop()
-    if (getSession() === undefined && state.open !== undefined) set({ open: undefined, checkedAt: Date.now() })
+    if (getSession() === undefined && state.open !== undefined) set({ open: undefined, checkedAt: 0 })
   }
 }
 

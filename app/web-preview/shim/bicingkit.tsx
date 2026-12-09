@@ -7,13 +7,19 @@ import { layoutCss, styleCss } from './renderer'
 export type MapRegion = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number }
 export type GeoPosition = { latitude: number; longitude: number; accuracy: number; timestamp: number }
 export type LocationPermission = 'granted' | 'denied' | 'undetermined'
-export interface MapPin { id: string; lat: number; lon: number; label: string; color: string; dim?: boolean }
+export interface MapStation { id: string; lat: number; lon: number }
+export interface MapCounts { bikes: number; electric: number; docks: number; status: string }
+export interface MapPalette { good: string; warn: string; bad: string; outline: string }
 export interface MapRef { setRegion(region: MapRegion, animated?: boolean): void }
 
 type Shared = { layout?: Record<string, unknown>; style?: Record<string, unknown>; isUserInteractionEnabled?: boolean }
 
 export interface MapViewProps extends Shared {
-  pins: readonly MapPin[]
+  stations: ReadonlyMap<string, MapStation>
+  counts: ReadonlyMap<string, MapCounts>
+  mode: 'bikes' | 'docks'
+  ebikesOnly: boolean
+  palette: MapPalette
   selectedId?: string
   showsUserLocation?: boolean
   colorScheme?: 'dark' | 'light'
@@ -24,7 +30,15 @@ export interface MapViewProps extends Shared {
 
 const START: MapRegion = { latitude: 41.3887, longitude: 2.17, latitudeDelta: 0.035, longitudeDelta: 0.035 }
 
-export function MapView({ pins, selectedId, showsUserLocation, colorScheme, onSelect, layout, style, ref }: MapViewProps) {
+/** The same label and colour rule as the native pins (StationAnnotation.restyle). */
+function pinLook(counts: MapCounts | undefined, mode: 'bikes' | 'docks', ebikesOnly: boolean, palette: MapPalette): { label: string; color: string; dim: boolean } {
+  if (counts === undefined) return { label: '–', color: palette.outline, dim: true }
+  if (counts.status !== 'IN_SERVICE') return { label: '×', color: palette.outline, dim: true }
+  const count = mode === 'docks' ? counts.docks : ebikesOnly ? counts.electric : counts.bikes
+  return { label: String(count), color: count === 0 ? palette.bad : count <= 2 ? palette.warn : palette.good, dim: false }
+}
+
+export function MapView({ stations, counts, mode, ebikesOnly, palette, selectedId, showsUserLocation, colorScheme, onSelect, layout, style, ref }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null)
   const [region, setRegion] = useState<MapRegion>(START)
   const [size, setSize] = useState({ width: 390, height: 844 })
@@ -42,7 +56,8 @@ export function MapView({ pins, selectedId, showsUserLocation, colorScheme, onSe
   const position = showsUserLocation === true ? position_() : undefined
   return (
     <div ref={box} className="nv" style={css}>
-      {pins.map((pin) => {
+      {[...stations.values()].map((station) => {
+        const pin = { ...station, ...pinLook(counts.get(station.id), mode, ebikesOnly, palette) }
         const at = place(pin.lat, pin.lon)
         if (at.x < -30 || at.y < -30 || at.x > size.width + 30 || at.y > size.height + 30) return null
         const big = pin.id === selectedId

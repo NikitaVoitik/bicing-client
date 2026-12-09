@@ -82,14 +82,18 @@ export function clearExpired(): void {
 // ---- device identity the SMOU app sends ----
 
 /** `i-iPhone14,5`: the SMOU app's device string. */
+let device: string | undefined
+
 export function deviceString(): string {
+  if (device !== undefined) return device
   let model = ''
   try {
     model = Device.modelIdentifier()
   } catch {
     model = ''
   }
-  return `i-${model || 'iPhone'}`
+  device = `i-${model || 'iPhone'}`
+  return device
 }
 
 /** A per-install UUID, kept across launches (it identifies the install to SMOU, it is not a secret). */
@@ -101,8 +105,11 @@ export function appMobileId(): string {
   return id
 }
 
+let basic: string | undefined
+
 function basicAuth(): string {
-  return `Basic ${toBase64(`${APP_CLIENT_ID}:${APP_CLIENT_SECRET}`)}`
+  basic ??= `Basic ${toBase64(`${APP_CLIENT_ID}:${APP_CLIENT_SECRET}`)}`
+  return basic
 }
 
 function clientHeaders(): Record<string, string> {

@@ -2,42 +2,66 @@ internal import Foundation
 internal import MapKit
 internal import UIKit
 
-/// One station pin as JavaScript describes it.
-struct MapPinSpec: Decodable, Equatable {
-  let id: String
-  let lat: Double
-  let lon: Double
-  let label: String
-  let color: String
-  let dim: Bool?
+/// The counts a pin is drawn from. `known` is false until the first counts for the station arrive.
+struct StationCounts: Equatable {
+  var bikes = 0
+  var electric = 0
+  var docks = 0
+  var inService = false
+  var known = false
+}
+
+/// How pins are drawn: which count, and the colours. Shared by every pin, so a switch is one pass with no per-pin data.
+struct PinStyle: Equatable {
+  var docks = false
+  var ebikesOnly = false
+  var good = UIColor(red: 0.2, green: 0.6, blue: 0.3, alpha: 1)
+  var warn = UIColor(red: 0.9, green: 0.6, blue: 0.1, alpha: 1)
+  var bad = UIColor(red: 0.85, green: 0.25, blue: 0.2, alpha: 1)
+  var outline = UIColor(white: 0.6, alpha: 1)
 }
 
 final class StationAnnotation: NSObject, MKAnnotation {
   let id: String
   @objc dynamic var coordinate: CLLocationCoordinate2D
-  var label: String
-  var color: UIColor
-  var dim: Bool
-  var spec: MapPinSpec
+  var counts = StationCounts()
+  /// Worked out from `counts` and the style by `restyle`.
+  private(set) var label = "–"
+  private(set) var color = UIColor(white: 0.6, alpha: 1)
+  private(set) var dim = true
+  /// The number the pin shows, for group sums; 0 when unknown or out of service.
+  private(set) var value = 0
 
-  init(_ spec: MapPinSpec) {
-    id = spec.id
-    coordinate = CLLocationCoordinate2D(latitude: spec.lat, longitude: spec.lon)
-    label = spec.label
-    color = UIColor(hex: spec.color)
-    dim = spec.dim ?? false
-    self.spec = spec
+  init(id: String, coordinate: CLLocationCoordinate2D) {
+    self.id = id
+    self.coordinate = coordinate
     super.init()
   }
 
-  func update(_ next: MapPinSpec) {
-    if next.lat != spec.lat || next.lon != spec.lon {
-      coordinate = CLLocationCoordinate2D(latitude: next.lat, longitude: next.lon)
+  /// Recomputes label, colour and dim. Returns whether anything visible changed.
+  @discardableResult
+  func restyle(_ style: PinStyle) -> Bool {
+    let count = style.docks ? counts.docks : style.ebikesOnly ? counts.electric : counts.bikes
+    let nextLabel: String
+    let nextColor: UIColor
+    if counts.known == false {
+      nextLabel = "–"
+      nextColor = style.outline
+    } else if counts.inService == false {
+      nextLabel = "×"
+      nextColor = style.outline
+    } else {
+      nextLabel = String(count)
+      nextColor = count == 0 ? style.bad : count <= 2 ? style.warn : style.good
     }
-    label = next.label
-    color = UIColor(hex: next.color)
-    dim = next.dim ?? false
-    spec = next
+    let nextDim = counts.known == false || counts.inService == false
+    let nextValue = counts.known && counts.inService ? count : 0
+    let changed = nextLabel != label || nextColor != color || nextDim != dim
+    label = nextLabel
+    color = nextColor
+    dim = nextDim
+    value = nextValue
+    return changed
   }
 }
 

@@ -6,6 +6,9 @@ final class StationPinView: MKAnnotationView {
   static let reuseId = "station"
   static let clusterId = "stations"
 
+  private static let smallFont = UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .bold)
+  private static let bigFont = UIFont.monospacedDigitSystemFont(ofSize: 16, weight: .bold)
+
   private let badge = UIView()
   private let text = UILabel()
   private var big = false
@@ -55,7 +58,7 @@ final class StationPinView: MKAnnotationView {
     badge.backgroundColor = station.color
     badge.alpha = station.dim ? 0.45 : 1
     text.frame = bounds.insetBy(dx: 4, dy: 4)
-    text.font = UIFont.monospacedDigitSystemFont(ofSize: big ? 16 : 12, weight: .bold)
+    text.font = big ? Self.bigFont : Self.smallFont
     text.text = station.label
     displayPriority = big ? .required : .defaultHigh
     zPriority = big ? .max : .defaultUnselected
@@ -66,6 +69,8 @@ final class StationPinView: MKAnnotationView {
 /// A group of stations too close to draw apart: the sum of their counts, in a neutral badge.
 final class StationClusterView: MKAnnotationView {
   static let reuseId = "cluster"
+
+  private static let font = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .bold)
 
   private let badge = UIView()
   private let text = UILabel()
@@ -95,13 +100,13 @@ final class StationClusterView: MKAnnotationView {
   func configure() {
     guard let cluster = annotation as? MKClusterAnnotation else { return }
     let stations = cluster.memberAnnotations.compactMap { $0 as? StationAnnotation }
-    let total = stations.reduce(0) { $0 + (Int($1.label) ?? 0) }
+    let total = stations.reduce(0) { $0 + $1.value }
     let size: CGFloat = stations.count > 20 ? 46 : stations.count > 6 ? 40 : 34
     frame = CGRect(x: 0, y: 0, width: size, height: size)
     badge.frame = bounds
     badge.layer.cornerRadius = size / 2
     text.frame = bounds.insetBy(dx: 5, dy: 5)
-    text.font = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .bold)
+    text.font = Self.font
     text.text = String(total)
     accessibilityLabel = "\(stations.count) stations, \(total)"
   }

@@ -15,7 +15,10 @@ final class HybridNativeMap: HybridNativeMapSpec {
   private let map = MKMapView()
   private let coordinator = MapCoordinator()
   private var stations: [String: StationAnnotation] = [:]
-  private var needsPins = false
+  private var style = PinStyle()
+  private var needsRestyle = false
+  /// Group badges handed out, to redraw their sums when counts change (MapKit keeps cluster annotations to itself).
+  private let clusterViews = NSHashTable<StationClusterView>.weakObjects()
   private var onSelect: (any Callback<String, Void>)?
   private var onRegionChange: (any Callback<MapRegion, Void>)?
 
@@ -42,10 +45,16 @@ final class HybridNativeMap: HybridNativeMapSpec {
     map.delegate = nil
   }
 
-  var pins: String = "[]" {
-    didSet {
-      if pins != oldValue { needsPins = true }
-    }
+  var mode: String = "bikes" {
+    didSet { if mode != oldValue { needsRestyle = true } }
+  }
+
+  var ebikesOnly = false {
+    didSet { if ebikesOnly != oldValue { needsRestyle = true } }
+  }
+
+  var palette: String = "" {
+    didSet { if palette != oldValue { needsRestyle = true } }
   }
 
   var selectedId: String = "" {
@@ -83,28 +92,42 @@ final class HybridNativeMap: HybridNativeMapSpec {
     DispatchQueue.main.async { [map] in map.setRegion(target, animated: animated) }
   }
 
-  // Runs after a commit has set every prop.
+  // Runs after a commit has set every prop: a mode, filter or colour change is one pass over the pins.
   func afterUpdate() {
-    guard needsPins else { return }
-    needsPins = false
-    applyPins()
+    guard needsRestyle else { return }
+    needsRestyle = false
+    let colors = palette.split(separator: ",").map { UIColor(hex: String($0)) }
+    var next = PinStyle()
+    next.docks = mode == "docks"
+    next.ebikesOnly = ebikesOnly
+    if colors.count >= 4 {
+      next.good = colors[0]
+      next.warn = colors[1]
+      next.bad = colors[2]
+      next.outline = colors[3]
+    }
+    style = next
+    var changed: [StationAnnotation] = []
+    for station in stations.values where station.restyle(style) { changed.append(station) }
+    redraw(changed)
   }
 
-  private func applyPins() {
-    guard let data = pins.data(using: .utf8), let specs = try? JSONDecoder().decode([MapPinSpec].self, from: data) else { return }
+  /// `id,lat,lon` per line. Stations kept by id keep their counts and their annotation.
+  func setStations(stations text: String) throws {
     var seen = Set<String>()
     var added: [StationAnnotation] = []
-    var changed = false
-    for spec in specs {
-      seen.insert(spec.id)
-      if let existing = stations[spec.id] {
-        guard existing.spec != spec else { continue }
-        existing.update(spec)
-        changed = true
-        (map.view(for: existing) as? StationPinView)?.configure()
+    for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+      let fields = line.split(separator: ",", omittingEmptySubsequences: false)
+      guard fields.count >= 3, let lat = Double(fields[1]), let lon = Double(fields[2]) else { continue }
+      let id = String(fields[0])
+      seen.insert(id)
+      let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+      if let existing = stations[id] {
+        if existing.coordinate.latitude != lat || existing.coordinate.longitude != lon { existing.coordinate = coordinate }
       } else {
-        let station = StationAnnotation(spec)
-        stations[spec.id] = station
+        let station = StationAnnotation(id: id, coordinate: coordinate)
+        station.restyle(style)
+        stations[id] = station
         added.append(station)
       }
     }
@@ -112,12 +135,30 @@ final class HybridNativeMap: HybridNativeMapSpec {
     for station in gone { stations.removeValue(forKey: station.id) }
     if gone.isEmpty == false { map.removeAnnotations(gone) }
     if added.isEmpty == false { map.addAnnotations(added) }
-    if changed {
-      // Group badges show the sum of their members: redraw the ones on screen.
-      for annotation in map.annotations {
-        guard let cluster = annotation as? MKClusterAnnotation else { continue }
-        (map.view(for: cluster) as? StationClusterView)?.configure()
-      }
+  }
+
+  /// `id,bikes,electric,docks,inService` per line, only the stations whose counts changed.
+  func updateCounts(counts text: String) throws {
+    var changed: [StationAnnotation] = []
+    for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+      let fields = line.split(separator: ",", omittingEmptySubsequences: false)
+      guard fields.count >= 5, let station = stations[String(fields[0])] else { continue }
+      let next = StationCounts(bikes: Int(fields[1]) ?? 0, electric: Int(fields[2]) ?? 0, docks: Int(fields[3]) ?? 0, inService: fields[4] == "1", known: true)
+      guard next != station.counts else { continue }
+      station.counts = next
+      if station.restyle(style) { changed.append(station) }
+    }
+    redraw(changed)
+  }
+
+  /// Redraws the pins of `changed` that have a view (the ones on screen), and the group badges, which sum their members.
+  private func redraw(_ changed: [StationAnnotation]) {
+    guard changed.isEmpty == false else { return }
+    for station in changed {
+      (map.view(for: station) as? StationPinView)?.configure()
+    }
+    for view in clusterViews.allObjects where view.annotation != nil {
+      view.configure()
     }
   }
 
@@ -125,7 +166,10 @@ final class HybridNativeMap: HybridNativeMapSpec {
     if annotation is MKUserLocation { return nil }
     if let cluster = annotation as? MKClusterAnnotation {
       let view = map.dequeueReusableAnnotationView(withIdentifier: StationClusterView.reuseId, for: cluster)
-      (view as? StationClusterView)?.configure()
+      if let badge = view as? StationClusterView {
+        badge.configure()
+        clusterViews.add(badge)
+      }
       return view
     }
     guard let station = annotation as? StationAnnotation else { return nil }
