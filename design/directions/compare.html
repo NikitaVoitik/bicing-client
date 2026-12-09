@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bicing · four directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
+<style>
+.cmp-wrap{max-width:1760px;margin:0 auto;padding:36px 40px 70px}
+.cmp-wrap .kick{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#555}
+.cmp-wrap h1{font-size:40px;letter-spacing:-.02em;margin:6px 0 10px}
+.cmp-wrap .lede{font-size:18px;line-height:1.45;max-width:980px;margin:0 0 10px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:22px 0 26px}
+.ctl button{font:inherit;font-size:15px;font-weight:600;height:38px;padding:0 16px;border-radius:19px;border:0;background:rgba(255,255,255,.7);color:#111;cursor:pointer}
+.ctl button.on{background:#111;color:#fff}
+.ctl .sep{width:1px;height:26px;background:#999;margin:0 6px}
+.cols{display:flex;justify-content:space-between;gap:30px}
+.col{width:390px;display:flex;flex-direction:column;gap:12px}
+.col h3{margin:0;font-size:22px;letter-spacing:-.01em}
+.col h3 a{color:inherit;text-decoration:none}
+.col h3 small{font-size:14px;color:#666;font-weight:600;margin-right:8px}
+.col .one{font-size:14.5px;line-height:1.4;color:#333;min-height:62px}
+.col .phone{cursor:pointer}
+.col .pick{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;background:#111;color:#fff;border-radius:10px;padding:3px 8px;margin-left:8px;vertical-align:3px}
+.col .acts{display:flex;gap:8px}
+.col .acts button{font:inherit;font-size:14px;font-weight:600;height:34px;padding:0 14px;border-radius:17px;border:0;background:rgba(255,255,255,.7);cursor:pointer}
+body.dk{background:#161618;color:#eee}
+body.dk .cmp-wrap .kick,body.dk .col h3 small{color:#aaa}
+body.dk .col .one{color:#ccc}
+body.dk .ctl button,body.dk .col .acts button{background:#2c2c2e;color:#eee}
+body.dk .ctl button.on{background:#fff;color:#111}
+body.dk .col .pick{background:#fff;color:#111}
+.rec{margin-top:46px;max-width:1100px;font-size:16.5px;line-height:1.5}
+.rec h2{font-size:24px;margin:0 0 8px}
+.rec li{margin:4px 0}
+</style>
+</head>
+<body>
+<script src="data.js"></script>
+<script src="kit.js"></script>
+<script src="page.js"></script>
+<script src="1-numerals.js"></script>
+<script src="2-rings.js"></script>
+<script src="3-nearest.js"></script>
+<script src="4-arrival.js"></script>
+<script>
+Kit.injectCss()
+const D = Kit.directions.sort((a, b) => a.n - b.n)
+const SC = Kit.SCREENS
+const q = new URLSearchParams(location.search)
+const state = { theme: q.get('theme') || 'light', screen: q.get('screen') || 'map', per: {} }
+const PICK = 'numerals'
+document.body.innerHTML = `<div class="cmp-wrap">
+<div class="kick">Bicing redesign · four directions · live data, ${Kit.S.date} ${Kit.S.at}, around Plaça Catalunya</div>
+<h1>Four ways to answer “is there a bike near me?”</h1>
+<p class="lede">Same stations, same moment, same four screens. The directions differ in how the key fact (bikes or docks, and e-bikes) is put on the pin and in the sheet: a number, a ring, a ranked list, or a sentence on a card. Plaça Catalunya was nearly empty at 23:28, which is a good test: each direction has to show “none” honestly and point you to the nearest bikes. Click a phone to step through its screens; the column title opens the direction’s own page with every screen in light and dark.</p>
+<div class="ctl"><button data-theme="light">Light</button><button data-theme="dark">Dark</button><span class="sep"></span>${SC.map(([k, l]) => `<button data-screen="${k}">${l}</button>`).join('')}</div>
+<div class="cols">${D.map((d) => `<div class="col"><h3><a href="${d.file}"><small>${d.n}</small>${d.name}</a>${d.id === PICK ? '<span class="pick">Pick</span>' : ''}</h3><div class="one">${d.line}</div><div class="slot" id="s-${d.id}"></div><div class="acts"><button data-next="${d.id}">Next screen ▸</button><button onclick="location.href='${d.file}'">Open</button></div></div>`).join('')}</div>
+<div class="rec"><h2>Recommendation: 1 · Numerals, with the arrival line from 4</h2>
+<ul>
+<li><b>It answers the main question without a tap.</b> The count is on the pin, so standing on a corner you read “3” or “0” straight off the map. Rings and batteries need the legend or a second look; the list needs a scroll and loses the “where”.</li>
+<li><b>It survives sunlight and colour blindness.</b> The level is carried three ways: the digit, the fill (solid / outlined / small hollow) and the colour. The rings’ short arcs (3 bikes in a 27-dock rack) get thin and pale outdoors.</li>
+<li><b>It is the cheapest to render.</b> One static annotation view per station (a rounded rect, a label and an optional badge), MapKit display priority for collisions, no per-frame work. It maps onto <code>MKMarkerAnnotationView</code>-style custom views or a single <code>MKAnnotationView</code> image cache keyed by (count, level, e-count).</li>
+<li><b>Borrow from 4:</b> the “very likely still there when you arrive (walk 7 min, 97%)” line belongs at the top of the Numerals sheet, because it answers the second question in plain words. A single best-bet card can come later if the list of pins proves slow to scan.</li>
+</ul></div>
+</div>`
+function render() {
+  document.body.classList.toggle('dk', state.theme === 'dark')
+  document.querySelectorAll('[data-theme]').forEach((b) => b.classList.toggle('on', b.dataset.theme === state.theme))
+  document.querySelectorAll('[data-screen]').forEach((b) => b.classList.toggle('on', b.dataset.screen === state.screen))
+  for (const d of D) document.getElementById('s-' + d.id).innerHTML = Kit.phone(d, state.per[d.id] || state.screen, state.theme)
+}
+function next(id) {
+  const cur = state.per[id] || state.screen
+  state.per[id] = SC[(SC.findIndex(([k]) => k === cur) + 1) % SC.length][0]
+  render()
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button,.phone')
+  if (!t) return
+  if (t.dataset.theme) state.theme = t.dataset.theme
+  else if (t.dataset.screen) { state.screen = t.dataset.screen; state.per = {} }
+  else if (t.dataset.next) return next(t.dataset.next)
+  else if (t.classList.contains('phone')) return next(t.closest('.col').querySelector('[data-next]').dataset.next)
+  else return
+  render()
+})
+render()
+window.__ready = true
+</script>
+</body>
+</html>
