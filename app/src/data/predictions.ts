@@ -1,7 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { fetchProbabilities } from '../api/public'
 import { isoMinute } from '../lib/format'
 import { kv, readJson, writeJson } from '../lib/storage'
+import type { ArrivalPredictions } from './ranking'
 import { isActive, onActiveChange } from './foreground'
 import { stationsSettled } from './stations'
 
@@ -124,4 +125,38 @@ export function useStationPredictions(stationId: string, now: number): { rows: S
   const found = times.map((at) => kept[String(at)])
   if (found.some((answer) => answer === undefined)) return { rows: undefined, error: error }
   return { rows: times.map((at, index) => ({ offset: PREDICTION_OFFSETS[index] ?? 0, at: at, probability: found[index]?.[stationId] })), error: false }
+}
+
+/**
+ * Every station's bike probability at +15, +30 and +60 min from `now`, by offset, from what is kept (an offset not
+ * loaded yet is missing). Asks for the missing ones; the answer object is stable while nothing new arrives.
+ */
+export function useArrivalPredictions(now: number, active: boolean): ArrivalPredictions | undefined {
+  const seen = useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    () => version,
+  )
+  const times = targets(now)
+  const key = times.join(',')
+  useEffect(() => {
+    if (active) loadPredictions(now).catch(() => undefined)
+    // The rounded times only change every five minutes.
+  }, [key, active])
+  return useMemo(() => {
+    const kept = load()
+    const out: ArrivalPredictions = {}
+    let any = false
+    times.forEach((at, index) => {
+      const answer = kept[String(at)]
+      const offset = PREDICTION_OFFSETS[index]
+      if (answer !== undefined && offset !== undefined) {
+        out[offset] = answer
+        any = true
+      }
+    })
+    return any ? out : undefined
+  }, [key, seen])
 }

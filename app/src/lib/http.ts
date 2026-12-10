@@ -9,8 +9,14 @@ export class HttpError extends Error {
   }
 }
 
-/** No answer at all (offline, DNS, timeout). */
-export class NetworkError extends Error {}
+/** No answer at all (offline, DNS, timeout). `timedOut`: the request went out and no answer came in time. */
+export class NetworkError extends Error {
+  readonly timedOut: boolean
+  constructor(message: string, timedOut = false) {
+    super(message)
+    this.timedOut = timedOut
+  }
+}
 
 export type RequestOptions = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; headers?: Record<string, string>; body?: string; timeoutMs?: number }
 
@@ -41,6 +47,7 @@ export async function requestJson<T>(url: string, options: RequestOptions = {}):
   try {
     response = await fetch(url, { method: method, headers: { Accept: 'application/json', ...conditional, ...options.headers }, body: options.body, signal: controller.signal })
   } catch (error) {
+    if (controller.signal.aborted) throw new NetworkError('No answer in time', true)
     throw new NetworkError(error instanceof Error ? error.message : 'No connection')
   } finally {
     clearTimeout(timer)

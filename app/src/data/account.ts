@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { fetchBicingInfo, type BicingInfo } from '../api/account'
-import { fetchKeys, fetchSubscriptions, fetchTrips, type BicingKey, type Subscription, type Trip } from '../api/pbsc'
+import { fetchKeys, fetchProfile, fetchSubscriptions, fetchTrips, type BicingKey, type PbscProfile, type Subscription, type Trip } from '../api/pbsc'
 import { getSession, SignedOutError } from '../api/session'
 import { errorLine } from '../lib/http'
 import { kv, readJson, writeJson } from '../lib/storage'
@@ -14,6 +14,8 @@ export type AccountData = {
   info?: BicingInfo
   keys?: BicingKey[]
   subscriptions?: Subscription[]
+  /** What PBSC lets the owner do: reserve, rent e-bikes. */
+  profile?: PbscProfile
   fetchedAt?: number
   error?: string
   loading: boolean
@@ -75,7 +77,7 @@ export function useRides(): RidesData {
 }
 
 /**
- * Settles each part on its own: a failing PBSC call still shows the SMOU plan, and the other way round. The three calls
+ * Settles each part on its own: a failing PBSC call still shows the SMOU plan, and the other way round. The four calls
  * run in parallel. Skipped when the last answer is under a minute old, unless `force`.
  */
 export async function refreshAccount(force = false): Promise<void> {
@@ -85,14 +87,15 @@ export async function refreshAccount(force = false): Promise<void> {
   if (force === false && before.error === undefined && before.fetchedAt !== undefined && Date.now() - before.fetchedAt < FRESH_MS) return
   account = { ...before, loading: true }
   emit()
-  const [info, keys, subscriptions] = await Promise.allSettled([session.userId !== '' ? fetchBicingInfo(session.userId) : Promise.reject(new Error('No user id in the session')), fetchKeys(), fetchSubscriptions()])
+  const [info, keys, subscriptions, profile] = await Promise.allSettled([session.userId !== '' ? fetchBicingInfo(session.userId) : Promise.reject(new Error('No user id in the session')), fetchKeys(), fetchSubscriptions(), fetchProfile()])
   if (getSession() === undefined) return
-  const failures = [info, keys, subscriptions].filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+  const failures = [info, keys, subscriptions, profile].filter((result): result is PromiseRejectedResult => result.status === 'rejected')
   const next = {
     info: info.status === 'fulfilled' ? info.value : before.info,
     keys: keys.status === 'fulfilled' ? keys.value : before.keys,
     subscriptions: subscriptions.status === 'fulfilled' ? subscriptions.value : before.subscriptions,
-    fetchedAt: failures.length < 3 ? Date.now() : before.fetchedAt,
+    profile: profile.status === 'fulfilled' ? profile.value : before.profile,
+    fetchedAt: failures.length < 4 ? Date.now() : before.fetchedAt,
   }
   const signedOut = failures.some((failure) => failure.reason instanceof SignedOutError)
   account = { ...next, loading: false, error: signedOut ? undefined : failures.length > 0 ? errorLine(failures[0]?.reason) : undefined }
