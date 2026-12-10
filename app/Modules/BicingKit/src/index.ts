@@ -1,4 +1,4 @@
-export { MapView, type MapViewProps, type MapRef, type MapStation, type MapCounts, type MapPalette } from './components/MapView'
+export { MapView, type MapViewProps, type MapRef, type MapStation, type MapCounts, type MapPalette, type MapBikeType } from './components/MapView'
 export { Device } from './specs/Device.nitro'
 export { Location } from './specs/Location.nitro'
 export type { MapRegion } from './specs/MapRegion'

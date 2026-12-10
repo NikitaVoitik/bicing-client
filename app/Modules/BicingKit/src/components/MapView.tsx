@@ -12,7 +12,7 @@ export interface MapStation {
   lon: number
 }
 
-/** What a station holds. `status` other than `IN_SERVICE` draws the pin faded with a cross. */
+/** What a station holds. `status` other than `IN_SERVICE` draws the ring faded with a cross. Mechanical = bikes − electric. */
 export interface MapCounts {
   bikes: number
   electric: number
@@ -20,13 +20,28 @@ export interface MapCounts {
   status: string
 }
 
-/** Pin colours, `#RRGGBB`: 3 or more, 1 or 2, none, out of service (or no counts yet). */
+/** Ring colours, `#RRGGBB`. */
 export interface MapPalette {
-  good: string
-  warn: string
-  bad: string
+  /** 5 or more of what the number counts. */
+  plenty: string
+  /** 1 to 4. */
+  few: string
+  /** None: the dashed ring and its 0. */
+  none: string
+  /** Out of service, or no counts yet. */
   outline: string
+  /** The e-bike arc. */
+  ebike: string
+  /** The empty part of the ring (free docks). */
+  track: string
+  /** The number. */
+  ink: string
+  /** The ring's centre. */
+  disc: string
 }
+
+/** Which bikes the number in a ring counts. */
+export type MapBikeType = 'any' | 'ebike' | 'mechanical'
 
 /** Imperative handle of a {@link MapView}. */
 export interface MapRef {
@@ -40,7 +55,7 @@ export interface MapViewProps extends Omit<SharedViewProps, 'children'> {
   /** Counts by station id. Only entries that changed since the last render are sent to native. */
   counts: ReadonlyMap<string, MapCounts>
   mode: 'bikes' | 'docks'
-  ebikesOnly: boolean
+  bikeType: MapBikeType
   palette: MapPalette
   selectedId?: string
   showsUserLocation?: boolean
@@ -51,7 +66,7 @@ export interface MapViewProps extends Omit<SharedViewProps, 'children'> {
   ref?: Ref<MapRef>
 }
 
-/** A MapKit map with tappable station pins, clustered natively. iOS only. */
+/** A MapKit map with tappable station rings, clustered natively. iOS only. */
 export function MapView(props: MapViewProps) {
   const { onSelect, onRegionChange, ref, stations, counts, palette, ...hostProps } = props
   const map = useRef<NativeMap | null>(null)
@@ -95,5 +110,6 @@ export function MapView(props: MapViewProps) {
     },
   }), [])
 
-  return <MapHost {...hostProps} palette={`${palette.good},${palette.warn},${palette.bad},${palette.outline}`} ref={attach} />
+  const colors = `${palette.plenty},${palette.few},${palette.none},${palette.outline},${palette.ebike},${palette.track},${palette.ink},${palette.disc}`
+  return <MapHost {...hostProps} palette={colors} ref={attach} />
 }

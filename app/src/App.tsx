@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, type ComponentType } from 'react'
 import { createStackNavigator, NavigationContainer } from 'nitro-ui-navigation'
 import { useSession, useSessionExpired } from './api/session'
 import { clearAccountData } from './data/account'
-import { syncRideWatch } from './data/ride'
+import { getPrefs, setPrefs } from './data/prefs'
+import { reservationUsed, useReservation } from './data/reservation'
+import { syncRideWatch, useRide } from './data/ride'
 import { refreshStations } from './data/stations'
 import { AccountTab, screens as accountScreens } from './features/account'
 import { FavouritesTab } from './features/favourites'
@@ -35,15 +37,36 @@ const featureScreens: ScreenMap = { ...stationScreens, ...accountScreens }
 // Counts and positions from the cache are drawn at once; this brings them up to date.
 void refreshStations()
 
-/** Ride polling follows the session; a session the server ended sends the owner to log in again. */
+/**
+ * Ride polling follows the session; a session the server ended sends the owner to log in again. A ride switches the
+ * map to docks (and back when it ends) and ends a held reservation; a reservation that ran out says so.
+ */
 function SessionEffects() {
   const session = useSession()
   const expired = useSessionExpired()
   const loggedIn = session !== undefined
   const wasExpired = useRef(expired)
+  const riding = useRide().open !== undefined
+  const wasRiding = useRef(riding)
+  const held = useReservation().active
+  const wasHeld = useRef(held)
   useEffect(() => {
     syncRideWatch()
   }, [loggedIn])
+  useEffect(() => {
+    if (riding && wasRiding.current === false) {
+      reservationUsed()
+      setPrefs({ mode: 'docks' })
+    } else if (riding === false && wasRiding.current && getPrefs().mode === 'docks') setPrefs({ mode: 'bikes' })
+    wasRiding.current = riding
+  }, [riding])
+  useEffect(() => {
+    const before = wasHeld.current
+    wasHeld.current = held
+    if (before !== undefined && held === undefined && riding === false && before.expiresAt <= Date.now() + 1000) {
+      toast('Your reservation ran out. Bicing may add a strike.', { tone: 'bad' })
+    }
+  }, [held])
   useEffect(() => {
     if (expired && wasExpired.current === false) {
       clearAccountData()

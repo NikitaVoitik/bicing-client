@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ScrollView, ScrollViewContent, View, useSafeAreaInsets } from 'nitro-ui-renderer'
 import { useNavigation } from 'nitro-ui-navigation'
-import { useRideBannerSpace } from '../features/ride/RideBanner'
 import { useTextScale } from '../lib/textScale'
+import { useBannerSpace } from '../shell/banners'
 import { gutter, useTheme } from '../theme'
 import { RoundButton } from './Basics'
 import { useKeyboard } from './keyboard'
@@ -53,7 +53,7 @@ export function Screen({ children, title, large = false, subtitle, back, onBack,
   const top = inSheet ? 14 : insets.top
   const showBack = back ?? (tabbed === false && large === false)
   const goBack = onBack ?? (() => navigation.goBack())
-  const banner = useRideBannerSpace()
+  const banner = useBannerSpace()
   const bottomSpace = keyboard > 0 ? insets.bottom + keyboard : insets.bottom + (tabbed ? TAB_BAR_HEIGHT + banner : 0)
   const [footerHeight, setFooterHeight] = useState(0)
 

@@ -9,7 +9,8 @@ export type GeoPosition = { latitude: number; longitude: number; accuracy: numbe
 export type LocationPermission = 'granted' | 'denied' | 'undetermined'
 export interface MapStation { id: string; lat: number; lon: number }
 export interface MapCounts { bikes: number; electric: number; docks: number; status: string }
-export interface MapPalette { good: string; warn: string; bad: string; outline: string }
+export interface MapPalette { plenty: string; few: string; none: string; outline: string; ebike: string; track: string; ink: string; disc: string }
+export type MapBikeType = 'any' | 'ebike' | 'mechanical'
 export interface MapRef { setRegion(region: MapRegion, animated?: boolean): void }
 
 type Shared = { layout?: Record<string, unknown>; style?: Record<string, unknown>; isUserInteractionEnabled?: boolean }
@@ -18,7 +19,7 @@ export interface MapViewProps extends Shared {
   stations: ReadonlyMap<string, MapStation>
   counts: ReadonlyMap<string, MapCounts>
   mode: 'bikes' | 'docks'
-  ebikesOnly: boolean
+  bikeType: MapBikeType
   palette: MapPalette
   selectedId?: string
   showsUserLocation?: boolean
@@ -30,15 +31,62 @@ export interface MapViewProps extends Shared {
 
 const START: MapRegion = { latitude: 41.3887, longitude: 2.17, latitudeDelta: 0.035, longitudeDelta: 0.035 }
 
-/** The same label and colour rule as the native pins (StationAnnotation.restyle). */
-function pinLook(counts: MapCounts | undefined, mode: 'bikes' | 'docks', ebikesOnly: boolean, palette: MapPalette): { label: string; color: string; dim: boolean } {
-  if (counts === undefined) return { label: '–', color: palette.outline, dim: true }
-  if (counts.status !== 'IN_SERVICE') return { label: '×', color: palette.outline, dim: true }
-  const count = mode === 'docks' ? counts.docks : ebikesOnly ? counts.electric : counts.bikes
-  return { label: String(count), color: count === 0 ? palette.bad : count <= 2 ? palette.warn : palette.good, dim: false }
+type Level = 'unknown' | 'closed' | 'none' | 'few' | 'plenty'
+type Look = { level: Level; label: string; mechanical: number; electric: number; docks: number }
+
+/** The same rule as the native rings (RingLook in StationAnnotation.swift). */
+function ringLook(counts: MapCounts | undefined, mode: 'bikes' | 'docks', bikeType: MapBikeType): Look {
+  if (counts === undefined) return { level: 'unknown', label: '–', mechanical: 0, electric: 0, docks: 0 }
+  if (counts.status !== 'IN_SERVICE') return { level: 'closed', label: '×', mechanical: 0, electric: 0, docks: 0 }
+  const mechanical = Math.max(0, counts.bikes - counts.electric)
+  const count = mode === 'docks' ? counts.docks : bikeType === 'ebike' ? counts.electric : bikeType === 'mechanical' ? mechanical : counts.bikes
+  return { level: count <= 0 ? 'none' : count <= 4 ? 'few' : 'plenty', label: String(count), mechanical: mechanical, electric: counts.electric, docks: counts.docks }
 }
 
-export function MapView({ stations, counts, mode, ebikesOnly, palette, selectedId, showsUserLocation, colorScheme, onSelect, layout, style, ref }: MapViewProps) {
+const MIN_ARC = 0.07
+const GAP = 0.012
+
+/** One ring as SVG, drawn as StationPinView / RingLayers draws it. */
+function Ring({ look, size, line, mode, bikeType, palette, font, inverted = false }: { look: Look; size: number; line: number; mode: 'bikes' | 'docks'; bikeType: MapBikeType; palette: MapPalette; font: number; inverted?: boolean }) {
+  const c = size / 2
+  const r = c - line / 2 - 1
+  const circumference = 2 * Math.PI * r
+  const dim = look.level === 'unknown' || look.level === 'closed'
+  const quiet = dim || look.level === 'none'
+  const levelColor = look.level === 'plenty' ? palette.plenty : look.level === 'few' ? palette.few : palette.outline
+  const parts: [number, string, number][] = []
+  if (dim === false) {
+    if (mode === 'docks') parts.push([look.docks, levelColor, 1])
+    else {
+      parts.push([look.mechanical, bikeType === 'ebike' ? palette.outline : look.level === 'none' ? palette.outline : levelColor, bikeType === 'ebike' ? 0.55 : 1])
+      parts.push([look.electric, palette.ebike, bikeType === 'mechanical' ? 0.4 : 1])
+    }
+  }
+  const total = Math.max(1, look.mechanical + look.electric + look.docks)
+  let start = 0
+  const arcs = parts.map(([count, color, opacity], index) => {
+    if (count <= 0) return null
+    const end = Math.min(1, start + Math.max(count / total, MIN_ARC))
+    const full = start === 0 && end >= 1
+    const from = full ? 0 : start + GAP
+    const to = full ? 1 : Math.max(from, end - GAP)
+    start = end
+    return <circle key={index} cx={c} cy={c} r={r} fill="none" stroke={color} strokeOpacity={opacity} strokeWidth={line} strokeDasharray={`${(to - from) * circumference} ${circumference}`} strokeDashoffset={-from * circumference} transform={`rotate(-90 ${c} ${c})`} />
+  })
+  const dash = look.level === 'none' ? `${(circumference / 12) * 0.55} ${(circumference / 12) * 0.45}` : undefined
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ display: 'block', opacity: dim ? 0.55 : 1, overflow: 'visible', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,.25))' }}>
+      <circle cx={c} cy={c} r={c - 0.5} fill={inverted ? palette.ink : palette.disc} />
+      <circle cx={c} cy={c} r={r} fill="none" stroke={quiet ? palette.outline : palette.track} strokeWidth={line} strokeDasharray={dash} transform={`rotate(-90 ${c} ${c})`} />
+      {arcs}
+      <text x={c} y={c + 0.5} textAnchor="middle" dominantBaseline="central" fontSize={look.label.length > 1 && font < 16 ? font - 1.5 : font} fontWeight={700} fill={inverted ? palette.disc : quiet ? palette.outline : palette.ink} style={{ fontFamily: 'system-ui', fontVariantNumeric: 'tabular-nums' }}>
+        {look.label}
+      </text>
+    </svg>
+  )
+}
+
+export function MapView({ stations, counts, mode, bikeType, palette, selectedId, showsUserLocation, colorScheme, onSelect, layout, style, ref }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null)
   const [region, setRegion] = useState<MapRegion>(START)
   const [size, setSize] = useState({ width: 390, height: 844 })
@@ -57,25 +105,27 @@ export function MapView({ stations, counts, mode, ebikesOnly, palette, selectedI
   return (
     <div ref={box} className="nv" style={css}>
       {[...stations.values()].map((station) => {
-        const pin = { ...station, ...pinLook(counts.get(station.id), mode, ebikesOnly, palette) }
-        const at = place(pin.lat, pin.lon)
+        const look = ringLook(counts.get(station.id), mode, bikeType)
+        const at = place(station.lat, station.lon)
         if (at.x < -30 || at.y < -30 || at.x > size.width + 30 || at.y > size.height + 30) return null
-        const big = pin.id === selectedId
-        const d = big ? 42 : 30
+        const big = station.id === selectedId
+        const small = look.level === 'unknown' || look.level === 'closed' || look.level === 'none'
+        const d = big ? 54 : small ? 26 : 34
         return (
           <div
-            key={pin.id}
-            onClick={() => onSelect?.(pin.id)}
-            style={{ position: 'absolute', left: at.x - d / 2, top: at.y - d / 2, width: d, height: d, borderRadius: d / 2, background: pin.color, opacity: pin.dim === true ? 0.45 : 1, border: '2px solid #fff', boxSizing: 'border-box', boxShadow: '0 1px 2px rgba(0,0,0,.25)', color: '#fff', font: `700 ${big ? 16 : 12}px system-ui`, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', zIndex: big ? 2 : 1 }}
+            key={station.id}
+            data-station={station.id}
+            onClick={() => onSelect?.(station.id)}
+            style={{ position: 'absolute', left: at.x - d / 2, top: at.y - d / 2, width: d, height: d, cursor: 'pointer', zIndex: big ? 3 : small ? 1 : 2 }}
           >
-            {pin.label}
+            <Ring look={look} size={d} line={big ? 6 : small ? 2.5 : 4.5} mode={mode} bikeType={bikeType} palette={palette} font={big ? 20 : small ? 10.5 : 13} />
           </div>
         )
       })}
       {position !== undefined ? (
         (() => {
           const at = place(position.latitude, position.longitude)
-          return <div style={{ position: 'absolute', left: at.x - 9, top: at.y - 9, width: 18, height: 18, borderRadius: 9, background: '#0a84ff', border: '3px solid #fff', boxSizing: 'border-box', zIndex: 3 }} />
+          return <div style={{ position: 'absolute', left: at.x - 9, top: at.y - 9, width: 18, height: 18, borderRadius: 9, background: '#0a84ff', border: '3px solid #fff', boxSizing: 'border-box', zIndex: 4 }} />
         })()
       ) : null}
     </div>

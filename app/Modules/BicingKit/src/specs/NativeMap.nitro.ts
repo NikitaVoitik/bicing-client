@@ -5,18 +5,25 @@ import type { MapRegion } from './MapRegion'
 export * from '#nitro/NativeMap'
 
 /**
- * A MapKit map with station pins. The station set is sent once (`setStations`), then only the counts that changed
- * (`updateCounts`). Each pin's label and colour are worked out natively from its counts, `mode`, `ebikesOnly` and
- * `palette`, so a mode or filter switch is one native pass with nothing sent per station.
+ * A MapKit map with station rings. The station set is sent once (`setStations`), then only the counts that changed
+ * (`updateCounts`). Each ring (arcs, number, level) is worked out natively from its counts, `mode`, `bikeType` and
+ * `palette`, so a mode or bike-type switch is one native pass with nothing sent per station.
  */
 @iOS({ language: 'swift', implementation: { className: 'HybridNativeMap' } })
 export declare class NativeMap extends View {
   public constructor()
   /** `'bikes'` or `'docks'`: which count the pins show. */
   mode: string
-  /** In bikes mode, count electric bikes only. */
-  ebikesOnly: boolean
-  /** Pin colours, `#RRGGBB` each, comma separated: `good,warn,bad,outline` (3 or more, 1 or 2, none, out of service). */
+  /**
+   * In bikes mode, which bikes the number in the ring counts: `'any'`, `'ebike'` or `'mechanical'`. The arcs always
+   * show both kinds.
+   */
+  bikeType: string
+  /**
+   * Ring colours, `#RRGGBB` each, comma separated:
+   * `plenty,few,none,outline,ebike,track,ink,disc` (5 or more, 1 to 4, none, out of service; the e-bike arc; the empty
+   * track; the number; the ring's centre). The first four alone are accepted, with built-in defaults for the rest.
+   */
   palette: string
   /** Pins of this id are drawn larger, on top. Empty for none. */
   selectedId: string

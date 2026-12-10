@@ -3,6 +3,8 @@ import { View } from 'nitro-ui-renderer'
 import { logout, useSession, useSessionExpired } from '../../api/session'
 import { IS_DEV } from '../../config'
 import { clearAccountData, refreshAccount, useAccount } from '../../data/account'
+import { setPrefs, usePrefs, type BikeType, type LaunchView, type WalkLimit } from '../../data/prefs'
+import { clearReservation, useReservation } from '../../data/reservation'
 import { FIRST_TRIP_KEY } from '../../data/ride'
 import { ago, day } from '../../lib/format'
 import { kv } from '../../lib/storage'
@@ -21,6 +23,48 @@ function statusWord(status: string): string {
   return known[status.toUpperCase()] ?? status.charAt(0).toUpperCase() + status.slice(1).toLowerCase().replace(/_/g, ' ')
 }
 
+/** Default view, bike type and walking limit: kept in MMKV, read by the map, its sheet and Reserve. */
+function MapSettings() {
+  const prefs = usePrefs()
+  return (
+    <>
+      <GroupHead title="Open the app on" />
+      <Segmented<LaunchView>
+        options={[
+          { value: 'map', label: 'Map' },
+          { value: 'bestbet', label: 'Best bet' },
+          { value: 'nearest', label: 'Nearest' },
+        ]}
+        value={prefs.launchView}
+        onChange={(launchView) => setPrefs({ launchView: launchView })}
+      />
+      <GroupHead title="Bike type" />
+      <Segmented<BikeType>
+        options={[
+          { value: 'any', label: 'Any' },
+          { value: 'ebike', label: 'E-bike' },
+          { value: 'mechanical', label: 'Mechanical' },
+        ]}
+        value={prefs.bikeType}
+        onChange={(bikeType) => setPrefs({ bikeType: bikeType })}
+      />
+      <Txt size={12.5} tone="text3" lineHeight={17} layout={{ marginTop: 6 }}>
+        {prefs.bikeType === 'any' ? 'The number in each ring counts every bike. Reserve takes an e-bike when there is one.' : `The number in each ring, Best bet and Reserve count ${prefs.bikeType === 'ebike' ? 'e-bikes' : 'mechanical bikes'} only.`}
+      </Txt>
+      <GroupHead title="Best bet walks up to" />
+      <Segmented<WalkLimit>
+        options={[
+          { value: 5, label: '5 min' },
+          { value: 10, label: '10 min' },
+          { value: 15, label: '15 min' },
+        ]}
+        value={prefs.walkLimit}
+        onChange={(walkLimit) => setPrefs({ walkLimit: walkLimit })}
+      />
+    </>
+  )
+}
+
 export function AccountTab() {
   const session = useSession()
   const expired = useSessionExpired()
@@ -28,6 +72,7 @@ export function AccountTab() {
   const pref = useAppearancePref()
   const appearance = (
     <>
+      <MapSettings />
       <GroupHead title="Appearance" />
       <Segmented<AppearancePref>
         options={[
@@ -66,9 +111,13 @@ function SignedIn({ email, appearance }: { email: string; appearance: React.Reac
   }, [visible])
 
   const info = account.info
+  const reservation = useReservation()
+  const strikes = reservation.strikes
+  const profile = account.profile
 
   const signOut = async (): Promise<void> => {
     clearAccountData()
+    clearReservation()
     await logout()
     toast('Logged out')
   }
@@ -83,6 +132,12 @@ function SignedIn({ email, appearance }: { email: string; appearance: React.Reac
         {info?.endTime !== undefined ? <GroupRow title="Valid until" value={day(info.endTime, now)} /> : null}
         {info?.autoRenew !== undefined ? <GroupRow title="Renews automatically" value={info.autoRenew ? 'Yes' : 'No'} /> : null}
         <GroupRow title="Rides this month" onPress={() => nav.push('Rides')} last />
+      </Group>
+      <GroupHead title="Reservations" />
+      <Group>
+        <GroupRow title="Reserving" value={profile?.canReserve === false ? 'Not allowed' : profile?.canReserve === true ? 'Allowed' : '–'} />
+        {profile?.canRentElectrical === false ? <GroupRow title="E-bikes" value="Not in your plan" /> : null}
+        <GroupRow title="Strikes" value={strikes !== undefined ? String(strikes.count) : '–'} subtitle={strikes !== undefined ? `As Bicing counted on ${day(strikes.at, now)}. A reservation that runs out unused adds one.` : 'Bicing sends the count with each reservation. A reservation that runs out unused adds one.'} last />
       </Group>
       {account.subscriptions !== undefined && account.subscriptions.length > 0 ? (
         <>

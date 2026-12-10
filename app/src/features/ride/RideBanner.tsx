@@ -9,11 +9,6 @@ import { Txt } from '../../ui/Txt'
 /** The banner's height with its gap: what tab screens keep clear above the tab bar while a ride is open. */
 export const RIDE_BANNER_SPACE = 60
 
-/** `RIDE_BANNER_SPACE` while a ride is open, else 0. */
-export function useRideBannerSpace(): number {
-  return useRide().open !== undefined ? RIDE_BANNER_SPACE : 0
-}
-
 /** Above the tab bar while a ride is open: the time since it started, ticking. */
 export function RideBanner() {
   const ride = useRide()

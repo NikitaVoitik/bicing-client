@@ -49,8 +49,8 @@ final class HybridNativeMap: HybridNativeMapSpec {
     didSet { if mode != oldValue { needsRestyle = true } }
   }
 
-  var ebikesOnly = false {
-    didSet { if ebikesOnly != oldValue { needsRestyle = true } }
+  var bikeType: String = "any" {
+    didSet { if bikeType != oldValue { needsRestyle = true } }
   }
 
   var palette: String = "" {
@@ -92,23 +92,18 @@ final class HybridNativeMap: HybridNativeMapSpec {
     DispatchQueue.main.async { [map] in map.setRegion(target, animated: animated) }
   }
 
-  // Runs after a commit has set every prop: a mode, filter or colour change is one pass over the pins.
+  // Runs after a commit has set every prop: a mode, bike-type or colour change is one pass over the rings.
   func afterUpdate() {
     guard needsRestyle else { return }
     needsRestyle = false
-    let colors = palette.split(separator: ",").map { UIColor(hex: String($0)) }
-    var next = PinStyle()
-    next.docks = mode == "docks"
-    next.ebikesOnly = ebikesOnly
-    if colors.count >= 4 {
-      next.good = colors[0]
-      next.warn = colors[1]
-      next.bad = colors[2]
-      next.outline = colors[3]
-    }
+    let next = PinStyle.from(palette: palette, docks: mode == "docks", bikeType: BikeType(rawValue: bikeType) ?? .any)
+    var sameColours = next
+    sameColours.docks = style.docks
+    sameColours.bikeType = style.bikeType
+    let coloursChanged = sameColours != style
     style = next
     var changed: [StationAnnotation] = []
-    for station in stations.values where station.restyle(style) { changed.append(station) }
+    for station in stations.values where station.restyle(style) || coloursChanged { changed.append(station) }
     redraw(changed)
   }
 
@@ -151,13 +146,16 @@ final class HybridNativeMap: HybridNativeMapSpec {
     redraw(changed)
   }
 
-  /// Redraws the pins of `changed` that have a view (the ones on screen), and the group badges, which sum their members.
+  /// Redraws the rings of `changed` that have a view (the ones on screen), and the group rings, which sum their members.
   private func redraw(_ changed: [StationAnnotation]) {
     guard changed.isEmpty == false else { return }
     for station in changed {
-      (map.view(for: station) as? StationPinView)?.configure()
+      guard let pin = map.view(for: station) as? StationPinView else { continue }
+      pin.style = style
+      pin.configure()
     }
     for view in clusterViews.allObjects where view.annotation != nil {
+      view.style = style
       view.configure()
     }
   }
@@ -167,6 +165,7 @@ final class HybridNativeMap: HybridNativeMapSpec {
     if let cluster = annotation as? MKClusterAnnotation {
       let view = map.dequeueReusableAnnotationView(withIdentifier: StationClusterView.reuseId, for: cluster)
       if let badge = view as? StationClusterView {
+        badge.style = style
         badge.configure()
         clusterViews.add(badge)
       }
@@ -175,6 +174,7 @@ final class HybridNativeMap: HybridNativeMapSpec {
     guard let station = annotation as? StationAnnotation else { return nil }
     let view = map.dequeueReusableAnnotationView(withIdentifier: StationPinView.reuseId, for: station)
     if let pin = view as? StationPinView {
+      pin.style = style
       pin.setBig(station.id == selectedId)
       pin.configure()
     }

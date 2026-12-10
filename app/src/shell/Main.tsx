@@ -8,7 +8,9 @@ import { Icon, type IconName } from '../ui/Icon'
 import { Pressable } from '../ui/Pressable'
 import { TAB_BAR_HEIGHT } from '../ui/Screen'
 import { Txt } from '../ui/Txt'
+import { ReservationBanner } from '../features/reservation/ReservationBanner'
 import { RideBanner } from '../features/ride/RideBanner'
+import { useNav } from '../nav'
 import { setTab, useTab } from './tabs'
 
 export type TabDef = { name: TabName; label: string; icon: IconName; component: ComponentType }
@@ -62,8 +64,10 @@ export function useTabVisible(tab: TabName): boolean {
 function TabBar({ tabs, active }: { tabs: readonly TabDef[]; active: TabName }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  const nav = useNav()
   return (
     <View layout={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+      <ReservationBanner onOpen={(id) => nav.push('Station', { id: id })} />
       <RideBanner />
       <View layout={{ paddingBottom: insets.bottom }} style={{ background: theme.bg }}>
         <View layout={{ height: 1 }} style={{ background: theme.line }} />
