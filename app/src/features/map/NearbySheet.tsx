@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
-import { GestureRecognizerState, PanGestureRecognizer, ScrollView, ScrollViewContent, TapGestureRecognizer, View, type ViewRef } from 'nitro-ui-renderer'
+import { GestureRecognizerState, PanGestureRecognizer, ScrollView, ScrollViewContent, TapGestureRecognizer, View, type ScrollEvent, type ViewRef } from 'nitro-ui-renderer'
 import { locate, useLocation } from '../../data/location'
 import { useArrivalPredictions } from '../../data/predictions'
 import type { Prefs } from '../../data/prefs'
@@ -63,7 +63,7 @@ type Props = {
  * A sheet over the map with two lists: Best bet (the stations most likely to still have the owner's bike type when they
  * walk there, within the walking limit) and Nearest (by distance). It is drawn in JavaScript rather than as a native
  * page sheet so the map above it stays live and the tab bar stays below it. Dragging moves the native view directly;
- * React only hears the detent it settles on.
+ * React only hears the detent it settles on. The header and, below full height, the list drag it.
  */
 export function NearbySheet({ full, bottom, frame, list, detent, onList, onDetent, prefs, selectedId, onPick, onOpen, active, now }: Props) {
   const theme = useTheme()
@@ -86,7 +86,14 @@ export function NearbySheet({ full, bottom, frame, list, detent, onList, onDeten
     view.animateSpring(0.35, 0.92, () => view.setTranslation(0, target, 0)).startAnimation()
   }, [detent, full])
 
-  const pan = useMemo(() => {
+  // The list's scroll position, for the list's drag at full height.
+  const scrollTop = useRef(0)
+  const onScroll = useMemo(() => (event: ScrollEvent) => {
+    scrollTop.current = event.contentOffset.y
+  }, [])
+
+  /** A drag that moves the sheet with the finger and lets go on the detent the flick points at. */
+  const sheetPan = (): PanGestureRecognizer => {
     const recognizer = new PanGestureRecognizer()
     let start = 0
     recognizer.onPan = (gesture) => {
@@ -130,6 +137,30 @@ export function NearbySheet({ full, bottom, frame, list, detent, onList, onDeten
       if (best !== latest.current.detent) latest.current.onDetent(best)
     }
     return recognizer
+  }
+
+  // The header always drags the sheet.
+  const pan = useMemo(sheetPan, [])
+
+  /**
+   * The list drags the sheet too, as in Maps: below full height every vertical drag moves the sheet (the list cannot
+   * scroll there, see `listLayout`); at full height the list scrolls, and a pull down with the list at its top takes
+   * the sheet down. One on the rows and one on the list's area, for the room under short lists.
+   */
+  const listPans = useMemo(() => {
+    const shouldBegin = (recognizer: PanGestureRecognizer): boolean => {
+      const reference = frame.current
+      if (reference === null) return false
+      const velocity = recognizer.velocity(reference as never)
+      if (Math.abs(velocity.y) <= Math.abs(velocity.x)) return false
+      if (latest.current.detent !== 'full') return true
+      return scrollTop.current <= 0.5 && velocity.y > 0
+    }
+    return [0, 1].map(() => {
+      const recognizer = sheetPan()
+      recognizer.gestureRecognizerShouldBegin = shouldBegin
+      return recognizer
+    })
   }, [])
 
   const tap = useMemo(() => {
@@ -138,9 +169,14 @@ export function NearbySheet({ full, bottom, frame, list, detent, onList, onDeten
     return recognizer
   }, [])
 
-  // Room under the list for the part of the sheet that is below the screen at this detent, and for the tab bar and
-  // banners the sheet runs under (so its square bottom never shows), so every row can scroll up into view.
-  const hidden = full - detentHeight(detent, full) + bottom
+  // At full height the list scrolls in the sheet, with room under it for the tab bar and banners the sheet runs under
+  // (so its square bottom never shows), so every row can scroll up into view. Below full height it is as tall as its
+  // rows and cannot scroll, so a drag on it moves the sheet instead (UIKit's scroll view only takes a drag when it has
+  // somewhere to scroll); the 2 points spare keep rounding from leaving it a fraction of a point to scroll. The offset
+  // starts at the top when the sheet reaches full height, and stays wherever it is scrolled to while it stays there.
+  const scrolls = detent === 'full'
+  const listLayout = scrolls ? { flex: 1, paddingBottom: 0 } : { flex: 0, paddingBottom: 2 }
+  const listPadding = scrolls ? bottom + 24 : 24
 
   return (
     <View
@@ -165,11 +201,13 @@ export function NearbySheet({ full, bottom, frame, list, detent, onList, onDeten
         />
         <SheetCaption list={list} prefs={prefs} />
       </View>
-      <ScrollView layout={{ flex: 1 }} contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false}>
-        <ScrollViewContent layout={{ paddingHorizontal: gutter, paddingTop: 4, paddingBottom: hidden + 24 }}>
-          {detent === 'collapsed' ? null : <SheetBody list={list} prefs={prefs} selectedId={selectedId} onPick={onPick} onOpen={onOpen} active={active} now={now} />}
-        </ScrollViewContent>
-      </ScrollView>
+      <View gestureRecognizers={listPans.slice(1)} layout={{ flex: 1 }}>
+        <ScrollView layout={listLayout} contentInsetAdjustmentBehavior="never" showsVerticalScrollIndicator={false} onScroll={onScroll}>
+          <ScrollViewContent gestureRecognizers={listPans.slice(0, 1)} layout={{ paddingHorizontal: gutter, paddingTop: 4, paddingBottom: listPadding }}>
+            {detent === 'collapsed' ? null : <SheetBody list={list} prefs={prefs} selectedId={selectedId} onPick={onPick} onOpen={onOpen} active={active} now={now} />}
+          </ScrollViewContent>
+        </ScrollView>
+      </View>
     </View>
   )
 }
