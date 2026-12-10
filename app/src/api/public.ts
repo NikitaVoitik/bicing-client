@@ -103,7 +103,7 @@ export async function fetchProbabilities(timestamp: string): Promise<Record<stri
     const item = raw as { station_id?: unknown; values?: { value?: unknown }[] }
     const id = str(item.station_id)
     const value = item.values?.[0]?.value
-    if (id !== '' && typeof value === 'number') out[id] = value
+    if (id !== '' && typeof value === 'number' && Number.isFinite(value)) out[id] = Math.min(1, Math.max(0, value))
   }
   return out
 }

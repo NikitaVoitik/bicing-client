@@ -1,7 +1,7 @@
 // Unit tests for the pure rules behind the nearby sheet and Reserve. Run: `bun test` in app/.
 import { describe, expect, test } from 'bun:test'
 import type { StationInfo, StationLive } from '../src/api/public'
-import { bestBetScore, bikesOf, chanceOf, otherCategory, rankBestBet, rankNearest, reservePlan, walkMinutes } from '../src/data/ranking'
+import { bestBetScore, bikesOf, chanceOf, forecastPercent, otherCategory, rankBestBet, rankNearest, reservePlan, walkMinutes } from '../src/data/ranking'
 
 const ORIGIN = { lat: 41.387, lon: 2.17 }
 
@@ -35,6 +35,13 @@ describe('walking and counts', () => {
     expect(chanceOf(0.39)).toBe('medium')
     expect(chanceOf(0.74)).toBe('high')
     expect(chanceOf(undefined)).toBe('unknown')
+  })
+  test('a forecast never shows as certain', () => {
+    expect(forecastPercent(1)).toBe(99)
+    expect(forecastPercent(0.996)).toBe(99)
+    expect(forecastPercent(0.97)).toBe(97)
+    expect(forecastPercent(0)).toBe(1)
+    expect(forecastPercent(Number.NaN)).toBe(50)
   })
 })
 

@@ -46,6 +46,15 @@ export function chanceOf(probability: number | undefined): Chance {
   return 'high'
 }
 
+/**
+ * A forecast as a whole percent for display, kept within 1–99: the service's model saturates (about half the stations
+ * come back as exactly 1.0 or 0.0), but a forecast is never certain, so 100 % or 0 % would overclaim.
+ */
+export function forecastPercent(probability: number): number {
+  if (Number.isFinite(probability) === false) return 50
+  return Math.min(99, Math.max(1, Math.round(probability * 100)))
+}
+
 /** The arrival verdict in words, with a mark that carries it without colour. */
 export function verdict(chance: Chance): { mark: string; text: string } {
   if (chance === 'high') return { mark: '✓', text: 'Very likely still there when you arrive' }

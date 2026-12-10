@@ -5,7 +5,7 @@ import { restoreFavourites, getFavourites, toggleFavourite, useFavourites } from
 import { useLocation } from '../../data/location'
 import { likelihood, useStationPredictions, type Likelihood } from '../../data/predictions'
 import { usePrefs } from '../../data/prefs'
-import { arrivalOffset, bikesOf, chanceOf, walkMinutes } from '../../data/ranking'
+import { arrivalOffset, bikesOf, chanceOf, forecastPercent, walkMinutes } from '../../data/ranking'
 import { isInService, useLiveRefresh, useStations, type StationLive } from '../../data/stations'
 import { ago, clock, distance, stationName } from '../../lib/format'
 import { metresBetween } from '../../lib/geo'
@@ -185,7 +185,7 @@ function PredictionRow({ offset, at, probability }: { offset: number; at: number
       </Txt>
       <View layout={{ width: 8, height: 8 }} style={{ background: color, cornerRadius: 4 }} />
       <Txt size={15} weight="semibold" lines={1} layout={{ minWidth: 64 }} align="end">
-        {level === undefined || probability === undefined ? 'No data' : `${LIKELIHOOD_WORDS[level]} · ${Math.round(probability * 100)}%`}
+        {level === undefined || probability === undefined ? 'No data' : `${LIKELIHOOD_WORDS[level]} · ${forecastPercent(probability)}\u00a0%`}
       </Txt>
     </View>
   )

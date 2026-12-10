@@ -3,7 +3,7 @@ import { GestureRecognizerState, PanGestureRecognizer, ScrollView, ScrollViewCon
 import { locate, useLocation } from '../../data/location'
 import { useArrivalPredictions } from '../../data/predictions'
 import type { Prefs } from '../../data/prefs'
-import { rankBestBet, rankNearest, verdict, type BikeType, type Ranked } from '../../data/ranking'
+import { forecastPercent, rankBestBet, rankNearest, verdict, type BikeType, type Ranked } from '../../data/ranking'
 import { useStations } from '../../data/stations'
 import { distance, stationName } from '../../lib/format'
 import { gutter, radius, useTheme, type Theme } from '../../theme'
@@ -253,10 +253,10 @@ function Notice({ text, children }: { text: string; children?: ReactNode }) {
   )
 }
 
-/** The arrival verdict as a line: "✓ Very likely still there when you arrive · 7 min · 97 %". */
+/** The arrival verdict as a line: "✓ Very likely still there when you arrive · 7 min · 97 %" (the percent never wraps apart). */
 export function verdictLine(row: Pick<Ranked, 'walk' | 'probability' | 'chance'>): string {
   const { mark, text } = verdict(row.chance)
-  const percent = row.probability !== undefined ? ` · ${Math.round(row.probability * 100)} %` : ''
+  const percent = row.probability !== undefined ? ` · ${forecastPercent(row.probability)}\u00a0%` : ''
   return `${mark} ${text} · ${row.walk} min${percent}`
 }
 
