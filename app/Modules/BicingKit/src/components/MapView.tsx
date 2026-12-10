@@ -58,6 +58,8 @@ export interface MapViewProps extends Omit<SharedViewProps, 'children'> {
   bikeType: MapBikeType
   palette: MapPalette
   selectedId?: string
+  /** Favourite station ids: kept in view over other stations where rings collide. */
+  favouriteIds?: readonly string[]
   showsUserLocation?: boolean
   colorScheme?: 'dark' | 'light'
   onSelect?: (id: string) => void
@@ -68,7 +70,7 @@ export interface MapViewProps extends Omit<SharedViewProps, 'children'> {
 
 /** A MapKit map with tappable station rings, clustered natively. iOS only. */
 export function MapView(props: MapViewProps) {
-  const { onSelect, onRegionChange, ref, stations, counts, palette, ...hostProps } = props
+  const { onSelect, onRegionChange, ref, stations, counts, palette, favouriteIds, ...hostProps } = props
   const map = useRef<NativeMap | null>(null)
   const latest = useRef(props)
   const sent = useRef<Sent>({ stations: undefined, counts: new Map() })
@@ -111,5 +113,5 @@ export function MapView(props: MapViewProps) {
   }), [])
 
   const colors = `${palette.plenty},${palette.few},${palette.none},${palette.outline},${palette.ebike},${palette.track},${palette.ink},${palette.disc}`
-  return <MapHost {...hostProps} palette={colors} ref={attach} />
+  return <MapHost {...hostProps} palette={colors} favouriteIds={favouriteIds?.join(',') ?? ''} ref={attach} />
 }

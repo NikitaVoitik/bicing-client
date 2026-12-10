@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { View, useColorScheme, useSafeAreaInsets } from 'nitro-ui-renderer'
 import { MapView, type MapRef } from 'app-bicingkit'
+import { useFavourites } from '../../data/favourites'
 import { getLocation, locate, useLocation } from '../../data/location'
 import { prefetchPredictions } from '../../data/predictions'
 import { getPrefs, setPrefs, usePrefs } from '../../data/prefs'
@@ -46,6 +47,7 @@ export function MapTab() {
   const nav = useNav()
   const visible = useTabVisible('Map')
   const stations = useStations()
+  const favourites = useFavourites()
   const location = useLocation()
   const prefs = usePrefs()
   const map = useRef<MapRef>(null)
@@ -138,6 +140,7 @@ export function MapTab() {
         bikeType={prefs.bikeType}
         palette={palette}
         selectedId={selected}
+        favouriteIds={favourites}
         showsUserLocation={location.permission === 'granted'}
         colorScheme={scheme === 'dark' ? 'dark' : 'light'}
         onSelect={(id) => {

@@ -1,5 +1,6 @@
-// `app-bicingkit` for the browser: the map as a flat projection with the real pins, the field as an <input>, and
-// the services (Keychain, location, foreground, haptics) as in-memory stand-ins.
+// `app-bicingkit` for the browser: the map as a flat projection with the real pins, grouped where they overlap as MapKit's
+// clustering groups them, the field as an <input>, and the services (Keychain, location, foreground, haptics) as in-memory
+// stand-ins.
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
 import { seed, setFocusedField, urlParams } from './env'
 import { layoutCss, styleCss } from './renderer'
@@ -22,6 +23,7 @@ export interface MapViewProps extends Shared {
   bikeType: MapBikeType
   palette: MapPalette
   selectedId?: string
+  favouriteIds?: readonly string[]
   showsUserLocation?: boolean
   colorScheme?: 'dark' | 'light'
   onSelect?: (id: string) => void
@@ -86,7 +88,79 @@ function Ring({ look, size, line, mode, bikeType, palette, font, inverted = fals
   )
 }
 
-export function MapView({ stations, counts, mode, bikeType, palette, selectedId, showsUserLocation, colorScheme, onSelect, layout, style, ref }: MapViewProps) {
+/** A ring on screen: where it is, how wide, and how it competes for room (as StationPinView sets it). */
+type Placed = { station: MapStation; counts: MapCounts | undefined; look: Look; x: number; y: number; d: number; priority: number; small: boolean }
+/** One station, or a group of stations whose rings overlap (MKClusterAnnotation): drawn at their centre. */
+type Group = { members: Placed[]; x: number; y: number; d: number }
+
+/** StationClusterView's sizes. */
+function groupSize(count: number): number {
+  return count > 20 ? 48 : count > 6 ? 42 : 38
+}
+
+function sizeOf(group: Group): number {
+  return group.members.length > 1 ? groupSize(group.members.length) : (group.members[0]?.d ?? 34)
+}
+
+/** Circular collision bounds, as `collisionMode = .circle`. */
+function overlaps(a: { x: number; y: number; d: number }, b: { x: number; y: number; d: number }): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) < (a.d + b.d) / 2
+}
+
+function centre(group: Group): void {
+  group.x = group.members.reduce((sum, member) => sum + member.x, 0) / group.members.length
+  group.y = group.members.reduce((sum, member) => sum + member.y, 0) / group.members.length
+  group.d = sizeOf(group)
+}
+
+/**
+ * MapKit's clustering, approximated in screen space: rings are taken in display-priority order (favourites, then rings
+ * with a number, then empty, closed and unknown ones) and join the first group they overlap; groups that come to
+ * overlap are merged until none do. The selected ring is never grouped, and what it covers is hidden (it is
+ * `.required`, everything else lower), as on the phone.
+ */
+function clusterRings(rings: Placed[], selected: Placed | undefined): Group[] {
+  const order = [...rings].sort((a, b) => b.priority - a.priority || a.station.id.localeCompare(b.station.id))
+  let groups: Group[] = []
+  for (const ring of order) {
+    const into = groups.find((group) => overlaps(group, ring))
+    if (into === undefined) groups.push({ members: [ring], x: ring.x, y: ring.y, d: ring.d })
+    else {
+      into.members.push(ring)
+      centre(into)
+    }
+  }
+  for (let pass = 0; pass < 12; pass += 1) {
+    let merged = false
+    const next: Group[] = []
+    for (const group of groups) {
+      const into = next.find((other) => overlaps(other, group))
+      if (into === undefined) next.push(group)
+      else {
+        into.members.push(...group.members)
+        centre(into)
+        merged = true
+      }
+    }
+    groups = next
+    if (merged === false) break
+  }
+  return selected === undefined ? groups : groups.filter((group) => overlaps(group, selected) === false)
+}
+
+/** A group's look: the members' counts summed, out-of-service and unknown members adding nothing (RingLook(group:)). */
+function groupLook(members: Placed[], mode: 'bikes' | 'docks', bikeType: MapBikeType): Look {
+  const sum: MapCounts = { bikes: 0, electric: 0, docks: 0, status: 'IN_SERVICE' }
+  for (const member of members) {
+    if (member.counts === undefined || member.counts.status !== 'IN_SERVICE') continue
+    sum.bikes += member.counts.bikes
+    sum.electric += member.counts.electric
+    sum.docks += member.counts.docks
+  }
+  return ringLook(sum, mode, bikeType)
+}
+
+export function MapView({ stations, counts, mode, bikeType, palette, selectedId, favouriteIds, showsUserLocation, colorScheme, onSelect, layout, style, ref }: MapViewProps) {
   const box = useRef<HTMLDivElement>(null)
   const [region, setRegion] = useState<MapRegion>(START)
   const [size, setSize] = useState({ width: 390, height: 844 })
@@ -102,30 +176,71 @@ export function MapView({ stations, counts, mode, bikeType, palette, selectedId,
   const place = (lat: number, lon: number) => ({ x: size.width / 2 + (lon - region.longitude) * lonScale, y: size.height / 2 - (lat - region.latitude) * scale })
   const css: CSSProperties = { ...layoutCss(layout as never), ...styleCss(style as never), overflow: 'hidden', isolation: 'isolate', background: dark ? '#1d2126' : '#ece9e2', backgroundImage: `linear-gradient(${dark ? '#2a2f35' : '#dedad1'} 1px, transparent 1px), linear-gradient(90deg, ${dark ? '#2a2f35' : '#dedad1'} 1px, transparent 1px)`, backgroundSize: '48px 48px' }
   const position = showsUserLocation === true ? position_() : undefined
+  const favourites = new Set(favouriteIds ?? [])
+
+  // Every ring near the screen, with StationPinView's sizes and display priorities.
+  const rings: Placed[] = []
+  let selected: Placed | undefined
+  for (const station of stations.values()) {
+    const at = place(station.lat, station.lon)
+    if (at.x < -60 || at.y < -60 || at.x > size.width + 60 || at.y > size.height + 60) continue
+    const stationCounts = counts.get(station.id)
+    const look = ringLook(stationCounts, mode, bikeType)
+    const small = look.level === 'unknown' || look.level === 'closed' || look.level === 'none'
+    const big = station.id === selectedId
+    const ring: Placed = { station: station, counts: stationCounts, look: look, x: at.x, y: at.y, d: big ? 54 : small ? 26 : 34, priority: big ? 1000 : favourites.has(station.id) ? 900 : small ? 250 : 750, small: small }
+    if (big) selected = ring
+    else rings.push(ring)
+  }
+  const groups = clusterRings(rings, selected)
+
+  // A tap on a group zooms in on its members, as the map does natively.
+  const zoomTo = (members: Placed[]): void => {
+    const lats = members.map((member) => member.station.lat)
+    const lons = members.map((member) => member.station.lon)
+    const latSpan = Math.max(...lats) - Math.min(...lats)
+    const lonSpan = (Math.max(...lons) - Math.min(...lons)) * Math.cos((region.latitude * Math.PI) / 180) * (size.height / size.width)
+    setRegion({
+      latitude: (Math.max(...lats) + Math.min(...lats)) / 2,
+      longitude: (Math.max(...lons) + Math.min(...lons)) / 2,
+      latitudeDelta: Math.max(0.002, Math.max(latSpan, lonSpan) * 2.2),
+      longitudeDelta: region.longitudeDelta,
+    })
+  }
+
+  const pin = (ring: Placed, big: boolean) => (
+    <div
+      key={ring.station.id}
+      data-station={ring.station.id}
+      onClick={() => onSelect?.(ring.station.id)}
+      style={{ position: 'absolute', left: ring.x - ring.d / 2, top: ring.y - ring.d / 2, width: ring.d, height: ring.d, cursor: 'pointer', zIndex: big ? 4 : ring.priority === 900 ? 3 : ring.small ? 1 : 2 }}
+    >
+      <Ring look={ring.look} size={ring.d} line={big ? 6 : ring.small ? 2.5 : 4.5} mode={mode} bikeType={bikeType} palette={palette} font={big ? 20 : ring.small ? 10.5 : 13} />
+    </div>
+  )
+
   return (
     <div ref={box} className="nv" style={css}>
-      {[...stations.values()].map((station) => {
-        const look = ringLook(counts.get(station.id), mode, bikeType)
-        const at = place(station.lat, station.lon)
-        if (at.x < -30 || at.y < -30 || at.x > size.width + 30 || at.y > size.height + 30) return null
-        const big = station.id === selectedId
-        const small = look.level === 'unknown' || look.level === 'closed' || look.level === 'none'
-        const d = big ? 54 : small ? 26 : 34
+      {groups.map((group) => {
+        const only = group.members[0]
+        if (group.members.length === 1 && only !== undefined) return pin(only, false)
+        const ids = group.members.map((member) => member.station.id)
         return (
           <div
-            key={station.id}
-            data-station={station.id}
-            onClick={() => onSelect?.(station.id)}
-            style={{ position: 'absolute', left: at.x - d / 2, top: at.y - d / 2, width: d, height: d, cursor: 'pointer', zIndex: big ? 3 : small ? 1 : 2 }}
+            key={`group-${ids.join('-')}`}
+            data-cluster={ids.join(',')}
+            onClick={() => zoomTo(group.members)}
+            style={{ position: 'absolute', left: group.x - group.d / 2, top: group.y - group.d / 2, width: group.d, height: group.d, cursor: 'pointer', zIndex: 2 }}
           >
-            <Ring look={look} size={d} line={big ? 6 : small ? 2.5 : 4.5} mode={mode} bikeType={bikeType} palette={palette} font={big ? 20 : small ? 10.5 : 13} />
+            <Ring look={groupLook(group.members, mode, bikeType)} size={group.d} line={5} mode={mode} bikeType={bikeType} palette={palette} font={13} inverted />
           </div>
         )
       })}
+      {selected !== undefined ? pin(selected, true) : null}
       {position !== undefined ? (
         (() => {
           const at = place(position.latitude, position.longitude)
-          return <div style={{ position: 'absolute', left: at.x - 9, top: at.y - 9, width: 18, height: 18, borderRadius: 9, background: '#0a84ff', border: '3px solid #fff', boxSizing: 'border-box', zIndex: 4 }} />
+          return <div style={{ position: 'absolute', left: at.x - 9, top: at.y - 9, width: 18, height: 18, borderRadius: 9, background: '#0a84ff', border: '3px solid #fff', boxSizing: 'border-box', zIndex: 5 }} />
         })()
       ) : null}
     </div>

@@ -25,8 +25,10 @@ export declare class NativeMap extends View {
    * track; the number; the ring's centre). The first four alone are accepted, with built-in defaults for the rest.
    */
   palette: string
-  /** Pins of this id are drawn larger, on top. Empty for none. */
+  /** Pins of this id are drawn larger, on top, and never grouped. Empty for none. */
   selectedId: string
+  /** The owner's favourite station ids, comma separated: their rings win a collision with other stations. */
+  favouriteIds: string
   /** Shows the blue user-location dot (needs location permission). */
   showsUserLocation: boolean
   /** `'dark'`, `'light'` or `''` (follow the system). */

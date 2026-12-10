@@ -60,12 +60,37 @@ final class HybridNativeMap: HybridNativeMapSpec {
   var selectedId: String = "" {
     didSet {
       guard selectedId != oldValue else { return }
+      var moved: [StationAnnotation] = []
       for id in [oldValue, selectedId] where id.isEmpty == false {
-        guard let station = stations[id], let pin = map.view(for: station) as? StationPinView else { continue }
-        pin.setBig(id == selectedId)
+        guard let station = stations[id] else { continue }
+        station.selected = id == selectedId
+        moved.append(station)
+      }
+      // The selected station leaves its group and the one before may join one: MapKit only groups annotations as they
+      // are added, so the two are added again. Their views are configured afresh in `viewFor`.
+      guard moved.isEmpty == false else { return }
+      map.removeAnnotations(moved)
+      map.addAnnotations(moved)
+    }
+  }
+
+  /// Comma-separated station ids.
+  var favouriteIds: String = "" {
+    didSet {
+      guard favouriteIds != oldValue else { return }
+      favourites = Set(favouriteIds.split(separator: ",").map { String($0) })
+      var changed: [StationAnnotation] = []
+      for station in stations.values where station.favourite != favourites.contains(station.id) {
+        station.favourite.toggle()
+        changed.append(station)
+      }
+      for station in changed {
+        (map.view(for: station) as? StationPinView)?.configure()
       }
     }
   }
+
+  private var favourites = Set<String>()
 
   var showsUserLocation = false {
     didSet { map.showsUserLocation = showsUserLocation }
@@ -121,6 +146,8 @@ final class HybridNativeMap: HybridNativeMapSpec {
         if existing.coordinate.latitude != lat || existing.coordinate.longitude != lon { existing.coordinate = coordinate }
       } else {
         let station = StationAnnotation(id: id, coordinate: coordinate)
+        station.selected = id == selectedId
+        station.favourite = favourites.contains(id)
         station.restyle(style)
         stations[id] = station
         added.append(station)
@@ -175,7 +202,6 @@ final class HybridNativeMap: HybridNativeMapSpec {
     let view = map.dequeueReusableAnnotationView(withIdentifier: StationPinView.reuseId, for: station)
     if let pin = view as? StationPinView {
       pin.style = style
-      pin.setBig(station.id == selectedId)
       pin.configure()
     }
     return view

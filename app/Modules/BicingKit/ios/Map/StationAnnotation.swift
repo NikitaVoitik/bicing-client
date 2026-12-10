@@ -136,6 +136,10 @@ final class StationAnnotation: NSObject, MKAnnotation {
   let id: String
   @objc dynamic var coordinate: CLLocationCoordinate2D
   var counts = StationCounts()
+  /// The station the app has selected: drawn larger, on top, and never folded into a group.
+  var selected = false
+  /// One of the owner's favourites: wins a collision with an ordinary station.
+  var favourite = false
   /// Worked out from `counts` and the style by `restyle`.
   private(set) var look = RingLook(counts: StationCounts(), style: PinStyle())
 

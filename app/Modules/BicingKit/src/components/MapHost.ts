@@ -7,6 +7,7 @@ export interface MapHostProps extends Omit<SharedViewProps, 'children'> {
   bikeType: string
   palette: string
   selectedId?: string
+  favouriteIds?: string
   showsUserLocation?: boolean
   colorScheme?: string
 }
@@ -23,6 +24,7 @@ export const MapHost = registerView('BicingMap', () => new NativeMap(), {
   colorScheme: (view, scheme) => { view.colorScheme = scheme ?? '' },
   showsUserLocation: (view, shows) => { view.showsUserLocation = shows ?? false },
   selectedId: (view, id) => { view.selectedId = id ?? '' },
+  favouriteIds: (view, ids) => { view.favouriteIds = ids ?? '' },
   mode: (view, mode) => { view.mode = mode ?? 'bikes' },
   bikeType: (view, type) => { view.bikeType = type ?? 'any' },
   palette: (view, palette) => { view.palette = palette ?? '' },

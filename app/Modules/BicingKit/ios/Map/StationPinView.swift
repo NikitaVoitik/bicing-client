@@ -143,8 +143,12 @@ final class StationPinView: MKAnnotationView {
     big: UIFont.monospacedDigitSystemFont(ofSize: 20, weight: .bold)
   )
 
+  /// Between `.defaultHigh` (a station with a number) and `.required` (the selected one).
+  static let favouritePriority = MKFeatureDisplayPriority(rawValue: 900)
+  /// Above other stations, below the selected one.
+  static let favouriteZ = MKAnnotationViewZPriority(rawValue: MKAnnotationViewZPriority.defaultUnselected.rawValue + 1)
+
   private lazy var ring = RingLayers(in: self)
-  private var big = false
   /// Set by the map before `configure`: the style every ring shares.
   var style = PinStyle()
 
@@ -162,20 +166,13 @@ final class StationPinView: MKAnnotationView {
     didSet { configure() }
   }
 
-  override func prepareForReuse() {
-    super.prepareForReuse()
-    big = false
-  }
-
-  func setBig(_ on: Bool) {
-    guard on != big else { return }
-    big = on
-    configure()
-  }
-
+  /// Draws the station's ring and sets how it competes for room: the selected station is never grouped and always
+  /// shown, favourites beat other stations, and rings with a number beat empty, closed and unknown ones. Overlapping
+  /// stations are grouped (`clusteringIdentifier`), with circular collision bounds to match the ring.
   func configure() {
     guard let station = annotation as? StationAnnotation else { return }
     let look = station.look
+    let big = station.selected
     let size: CGFloat = big ? 54 : look.small ? 26 : 34
     let line: CGFloat = big ? 6 : look.small ? 2.5 : 4.5
     // Only a real frame change moves the view: MapKit re-centres it on the coordinate.
@@ -183,8 +180,10 @@ final class StationPinView: MKAnnotationView {
     ring.layout(size: size, lineWidth: line)
     let font = big ? Self.fonts.big : look.small ? Self.fonts.tiny : look.label.count > 1 ? Self.fonts.smallWide : Self.fonts.small
     ring.apply(look, style: style, font: font, inverted: false)
-    displayPriority = big ? .required : look.small ? .defaultLow : .defaultHigh
-    zPriority = big ? .max : .defaultUnselected
+    // MapKit reads the identifier when it adds the view, so a change of selection re-adds the annotation (see the map).
+    clusteringIdentifier = big ? nil : Self.clusterId
+    displayPriority = big ? .required : station.favourite ? Self.favouritePriority : look.small ? .defaultLow : .defaultHigh
+    zPriority = big ? .max : station.favourite ? Self.favouriteZ : .defaultUnselected
     accessibilityLabel = Self.describe(look)
   }
 
