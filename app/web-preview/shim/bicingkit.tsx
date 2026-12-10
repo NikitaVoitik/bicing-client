@@ -117,10 +117,10 @@ function centre(group: Group): void {
 /**
  * MapKit's clustering, approximated in screen space: rings are taken in display-priority order (favourites, then rings
  * with a number, then empty, closed and unknown ones) and join the first group they overlap; groups that come to
- * overlap are merged until none do. The selected ring is never grouped, and what it covers is hidden (it is
- * `.required`, everything else lower), as on the phone.
+ * overlap are merged until none do. The selected ring is never grouped and hides nothing: on the phone it takes no
+ * part in collisions (`collisionMode = .none`) and is drawn on top of its neighbours.
  */
-function clusterRings(rings: Placed[], selected: Placed | undefined): Group[] {
+function clusterRings(rings: Placed[]): Group[] {
   const order = [...rings].sort((a, b) => b.priority - a.priority || a.station.id.localeCompare(b.station.id))
   let groups: Group[] = []
   for (const ring of order) {
@@ -146,7 +146,7 @@ function clusterRings(rings: Placed[], selected: Placed | undefined): Group[] {
     groups = next
     if (merged === false) break
   }
-  return selected === undefined ? groups : groups.filter((group) => overlaps(group, selected) === false)
+  return groups
 }
 
 /** A group's look: the members' counts summed, out-of-service and unknown members adding nothing (RingLook(group:)). */
@@ -193,7 +193,7 @@ export function MapView({ stations, counts, mode, bikeType, palette, selectedId,
     if (big) selected = ring
     else rings.push(ring)
   }
-  const groups = clusterRings(rings, selected)
+  const groups = clusterRings(rings)
 
   // A tap on a group zooms in on its members, as the map does natively.
   const zoomTo = (members: Placed[]): void => {

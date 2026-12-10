@@ -144,6 +144,8 @@ final class StationPinView: MKAnnotationView {
   static let favouritePriority = MKFeatureDisplayPriority(rawValue: 900)
   /// Above other stations, below the selected one.
   static let favouriteZ = MKAnnotationViewZPriority(rawValue: MKAnnotationViewZPriority.defaultUnselected.rawValue + 1)
+  /// Above every other station, below the user's location dot, which the map raises to `.max`.
+  static let selectedZ = MKAnnotationViewZPriority(rawValue: MKAnnotationViewZPriority.max.rawValue - 1)
 
   private lazy var ring = RingLayers(in: self)
   /// Set by the map before `configure`: the style every ring shares.
@@ -170,18 +172,28 @@ final class StationPinView: MKAnnotationView {
     guard let station = annotation as? StationAnnotation else { return }
     let look = station.look
     let big = station.selected
-    let size: CGFloat = big ? 54 : look.small ? 26 : 34
+    // The view keeps the size of the unselected ring; the selected ring is drawn larger, centred, past its bounds.
+    // MapKit sizes a view's collision footprint from its bounds (`.circle` is the circle inscribed in them), so a
+    // larger frame here would push neighbouring pins and groups out of the way.
+    let size: CGFloat = look.small ? 26 : 34
+    let drawn: CGFloat = big ? 54 : size
     let line: CGFloat = big ? 6 : look.small ? 2.5 : 4.5
     // Only a real frame change moves the view: MapKit re-centres it on the coordinate.
     if bounds.size.width != size { frame = CGRect(x: 0, y: 0, width: size, height: size) }
-    ring.layout(size: size, lineWidth: line)
+    ring.layout(size: drawn, lineWidth: line)
+    ring.view.center = CGPoint(x: size / 2, y: size / 2)
     let font = big ? Self.fonts.big : look.small ? Self.fonts.tiny : look.label.count > 1 ? Self.fonts.smallWide : Self.fonts.small
     ring.apply(look, style: style, font: font, inverted: false)
     // A change of selection restyles the view in place; a selected station hidden in a group is added again instead
     // (see `selectedId` in the map).
     clusteringIdentifier = big ? nil : Self.clusterId
+    // The selected station takes no part in collisions: it can't be hidden, and it hides nothing (it is drawn on top
+    // of its neighbours instead). `.required` stays as well, in case MapKit keeps the old collision mode until its next
+    // pass.
+    collisionMode = big ? .none : .circle
     displayPriority = big ? .required : station.favourite ? Self.favouritePriority : look.small ? .defaultLow : .defaultHigh
-    zPriority = big ? .max : station.favourite ? Self.favouriteZ : .defaultUnselected
+    // Above every station, one below the user's location dot (see `MapCoordinator.didAdd`).
+    zPriority = big ? Self.selectedZ : station.favourite ? Self.favouriteZ : .defaultUnselected
     accessibilityLabel = Self.describe(look)
   }
 

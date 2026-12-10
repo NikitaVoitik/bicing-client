@@ -277,6 +277,14 @@ private final class MapCoordinator: NSObject, MKMapViewDelegate {
     owner?.viewFor(annotation)
   }
 
+  /// The user's location dot (MapKit's own view, as `viewFor` returns nil for it) is raised to `.max`, so the selected
+  /// station's ring, one below, never covers it.
+  func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {
+    for view in views where view.annotation is MKUserLocation {
+      view.zPriority = .max
+    }
+  }
+
   func mapView(_ mapView: MKMapView, didSelect annotation: MKAnnotation) {
     owner?.didSelect(annotation)
   }
