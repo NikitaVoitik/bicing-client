@@ -85,12 +85,9 @@ final class RingLayers {
     text.text = look.label
     text.textColor = inverted ? style.disc : quiet ? style.outline : style.ink
 
-    let levelColor: UIColor
-    switch look.level {
-    case .plenty: levelColor = style.plenty
-    case .few: levelColor = style.few
-    default: levelColor = style.outline
-    }
+    // The arcs' colours say what kind they count, as the legend does (green mechanical or free docks, blue e-bikes),
+    // never how many: the number in the centre says that, and the arc's length shows how full the rack is.
+    let kindColor = style.plenty
 
     guard look.dim == false else {
       first.isHidden = true
@@ -98,11 +95,11 @@ final class RingLayers {
       return
     }
     if look.showsDocks {
-      setArcs(first: (look.docks, levelColor), second: nil, total: look.docks + look.mechanical + look.electric)
+      setArcs(first: (look.docks, kindColor), second: nil, total: look.docks + look.mechanical + look.electric)
       return
     }
     // The arc of a kind the number does not count is drawn muted; the e-bike arc keeps its blue otherwise.
-    let mechanicalColor = look.bikeType == .ebike ? style.outline.withAlphaComponent(0.55) : look.level == .empty ? style.outline : levelColor
+    let mechanicalColor = look.bikeType == .ebike ? style.outline.withAlphaComponent(0.55) : kindColor
     let electricColor = look.bikeType == .mechanical ? style.ebike.withAlphaComponent(0.4) : style.ebike
     setArcs(first: (look.mechanical, mechanicalColor), second: (look.electric, electricColor), total: look.mechanical + look.electric + look.docks)
   }
@@ -130,8 +127,8 @@ final class RingLayers {
   }
 }
 
-/// A station: a ring of its dock rack (mechanical arc in the level colour, e-bike arc in blue, grey track for free
-/// docks) with the count of the owner's bike type in the centre.
+/// A station: a ring of its dock rack (mechanical arc in green, e-bike arc in blue, grey track for free docks) with the
+/// count of the owner's bike type in the centre.
 final class StationPinView: MKAnnotationView {
   static let reuseId = "station"
   static let clusterId = "stations"

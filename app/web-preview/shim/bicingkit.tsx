@@ -55,12 +55,13 @@ function Ring({ look, size, line, mode, bikeType, palette, font, inverted = fals
   const circumference = 2 * Math.PI * r
   const dim = look.level === 'unknown' || look.level === 'closed'
   const quiet = dim || look.level === 'none'
-  const levelColor = look.level === 'plenty' ? palette.plenty : look.level === 'few' ? palette.few : palette.outline
+  // Kind colours only, as in RingLayers.apply: the number carries the level.
+  const kindColor = palette.plenty
   const parts: [number, string, number][] = []
   if (dim === false) {
-    if (mode === 'docks') parts.push([look.docks, levelColor, 1])
+    if (mode === 'docks') parts.push([look.docks, kindColor, 1])
     else {
-      parts.push([look.mechanical, bikeType === 'ebike' ? palette.outline : look.level === 'none' ? palette.outline : levelColor, bikeType === 'ebike' ? 0.55 : 1])
+      parts.push([look.mechanical, bikeType === 'ebike' ? palette.outline : kindColor, bikeType === 'ebike' ? 0.55 : 1])
       parts.push([look.electric, palette.ebike, bikeType === 'mechanical' ? 0.4 : 1])
     }
   }

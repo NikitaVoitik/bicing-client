@@ -22,9 +22,9 @@ export interface MapCounts {
 
 /** Ring colours, `#RRGGBB`. */
 export interface MapPalette {
-  /** 5 or more of what the number counts. */
+  /** The mechanical arc, and the free-docks arc in docks mode (the legend's green). */
   plenty: string
-  /** 1 to 4. */
+  /** 1 to 4. Unused by the rings, which colour arcs by kind; kept for the palette's order. */
   few: string
   /** None: the dashed ring and its 0. */
   none: string

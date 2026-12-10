@@ -25,9 +25,9 @@ enum BikeType: String {
 struct PinStyle: Equatable {
   var docks = false
   var bikeType = BikeType.any
-  /// 5 or more.
+  /// The mechanical arc, and the free-docks arc in docks mode (the legend's green).
   var plenty = UIColor(red: 0.18, green: 0.54, blue: 0.28, alpha: 1)
-  /// 1 to 4.
+  /// 1 to 4. Kept for the palette's order; rings no longer colour their arcs by level.
   var few = UIColor(red: 0.79, green: 0.54, blue: 0.04, alpha: 1)
   /// None (kept for the palette's order; a none ring is drawn in `outline`, dashed).
   var none = UIColor(red: 0.82, green: 0.23, blue: 0.16, alpha: 1)
@@ -59,8 +59,8 @@ struct PinStyle: Equatable {
   }
 }
 
-/// The level of the number in a ring. It is never shown by colour alone: the number says it, a none ring is dashed
-/// and smaller, and the arc length shows how full the rack is.
+/// The level of the number in a ring. It is not shown by colour: the number says it, a none ring is dashed and
+/// smaller, and the arc length shows how full the rack is.
 enum RingLevel: Equatable {
   case unknown
   case closed
