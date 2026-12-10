@@ -58,10 +58,19 @@ export function isoMinute(ms: number): string {
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:00Z`
 }
 
+/**
+ * A name or address as the feeds send it, tidied: no spaces at the ends, one space between words, none before a comma.
+ * Some come as ` Gran Via de les Corts Catalanes , 6…`.
+ */
+export function tidyName(raw: string): string {
+  return raw.replace(/\s+/g, ' ').replace(/ ,/g, ',').trim()
+}
+
 /** A station name as GBFS writes it (`GRAN VIA CORTS CATALANES, 760`) in title case. */
 export function stationName(raw: string): string {
   const small = new Set(['de', 'del', 'la', 'les', 'el', 'els', 'i', 'y', "d'", "l'"])
-  return raw
+  // Tidied here as well as where the feed is read: names cached before that was done are shown tidy too.
+  return tidyName(raw)
     .toLowerCase()
     .split(' ')
     .map((word, index) => {

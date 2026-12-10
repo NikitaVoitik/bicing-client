@@ -1,4 +1,5 @@
 import { PBSC, PBSC_API_KEY } from '../config'
+import { tidyName } from '../lib/format'
 import { HttpError, NetworkError, type RequestOptions } from '../lib/http'
 import { authedRequest, SignedOutError } from './session'
 
@@ -93,10 +94,10 @@ function pick(item: Record<string, unknown>, keys: string[]): unknown {
 
 /** A station named in a trip, as a string id or name, or an object holding one. */
 function stationLabel(value: unknown): string | undefined {
-  if (typeof value === 'string' || typeof value === 'number') return String(value)
+  if (typeof value === 'string' || typeof value === 'number') return tidyName(String(value))
   if (typeof value === 'object' && value !== null) {
     const inner = pick(value as Record<string, unknown>, ['name', 'stationName', 'id', 'stationId', 'station_id'])
-    if (typeof inner === 'string' || typeof inner === 'number') return String(inner)
+    if (typeof inner === 'string' || typeof inner === 'number') return tidyName(String(inner))
   }
   return undefined
 }

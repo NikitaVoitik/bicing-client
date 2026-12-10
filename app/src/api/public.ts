@@ -1,4 +1,5 @@
 import { AVAILABILITY_URL, GBFS, MAAS } from '../config'
+import { tidyName } from '../lib/format'
 import { requestJson } from '../lib/http'
 
 /** Where a station is and what it is called (GBFS station_information). */
@@ -33,7 +34,7 @@ export async function fetchStationInfo(): Promise<StationInfo[]> {
     const item = raw as Record<string, unknown>
     const id = str(item.station_id)
     if (id === '' || typeof item.lat !== 'number' || typeof item.lon !== 'number') continue
-    out.push({ id: id, name: str(item.name), address: str(item.address), lat: item.lat, lon: item.lon, capacity: num(item.capacity) })
+    out.push({ id: id, name: tidyName(str(item.name)), address: tidyName(str(item.address)), lat: item.lat, lon: item.lon, capacity: num(item.capacity) })
   }
   return out
 }

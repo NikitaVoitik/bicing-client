@@ -15,3 +15,4 @@ reservation answers are the preview's mock, never the real endpoint.
 | `7-settings-*` | Settings in the Account tab | `--route account --query acct=demo&strikes=1 --scrollto "Bike type"` |
 | `8-ride-docks-*` | During a ride: map in docks, Nearest free docks | `acct=demo&ride=1&view=nearest` |
 | `9-sheet-full-*` | Sheet at full height on Best bet (no locate button over the controls) | `view=bestbet --drag "Best bet,-400"` |
+| `10-sheet-nearest-full-*` | Sheet at full height on Nearest (tidied names) | `view=nearest --drag "Nearest,-400"` |
