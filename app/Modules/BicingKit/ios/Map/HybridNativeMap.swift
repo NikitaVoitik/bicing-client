@@ -7,7 +7,7 @@ internal import UIKit
 final class HybridNativeMap: HybridNativeMapSpec {
   typealias AllowedChildrenType = Never
 
-  let view = UIView()
+  let view = MapContainer()
   let layoutNode = LayoutNode()
   var parentReference: (any HybridViewSpec)?
   var gestureRecognizers: [any HybridGestureRecognizerSpec] = []
@@ -25,17 +25,15 @@ final class HybridNativeMap: HybridNativeMapSpec {
   override init() throws {
     try super.init()
     view.clipsToBounds = true
-    map.frame = view.bounds
-    map.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    view.map = map
     map.showsCompass = false
     map.isPitchEnabled = false
     map.pointOfInterestFilter = MKPointOfInterestFilter(including: [.publicTransport, .park])
     map.register(StationPinView.self, forAnnotationViewWithReuseIdentifier: StationPinView.reuseId)
     map.register(StationClusterView.self, forAnnotationViewWithReuseIdentifier: StationClusterView.reuseId)
-    // Central Barcelona until JavaScript moves the map.
-    map.setRegion(
-      MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 41.3887, longitude: 2.1700), span: MKCoordinateSpan(latitudeDelta: 0.035, longitudeDelta: 0.035)),
-      animated: false)
+    // Central Barcelona until JavaScript moves the map, set once the map has a size (see `MapContainer`).
+    view.pendingRegion = MKCoordinateRegion(
+      center: CLLocationCoordinate2D(latitude: 41.3887, longitude: 2.1700), span: MKCoordinateSpan(latitudeDelta: 0.035, longitudeDelta: 0.035))
     map.delegate = coordinator
     view.addSubview(map)
     coordinator.owner = self
@@ -140,7 +138,15 @@ final class HybridNativeMap: HybridNativeMapSpec {
     let target = MKCoordinateRegion(
       center: CLLocationCoordinate2D(latitude: region.latitude, longitude: region.longitude),
       span: MKCoordinateSpan(latitudeDelta: max(0.002, region.latitudeDelta), longitudeDelta: max(0.002, region.longitudeDelta)))
-    DispatchQueue.main.async { [map] in map.setRegion(target, animated: animated) }
+    DispatchQueue.main.async { [view, map] in
+      // Not laid out yet: the container sets it, unanimated, with the first size.
+      if map.bounds.isEmpty {
+        view.pendingRegion = target
+      } else {
+        view.pendingRegion = nil
+        map.setRegion(target, animated: animated)
+      }
+    }
   }
 
   // Runs after a commit has set every prop: a mode, bike-type or colour change is one pass over the rings.
@@ -266,6 +272,24 @@ final class HybridNativeMap: HybridNativeMapSpec {
     } catch {
       UIErrorHandler.report(error)
     }
+  }
+}
+
+/// The map's host view. It lays the map out itself and gives it its first region only once it has a real size: MapKit
+/// fits a region to the view's size, and a region set on a zero-sized map has no zoom level to fit (a cold launch once
+/// came up with a blank map; see the commit that added this).
+final class MapContainer: UIView {
+  weak var map: MKMapView?
+  /// The region to show once the map has a size: Barcelona at first, or the last one JavaScript asked for before then.
+  var pendingRegion: MKCoordinateRegion?
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    guard let map = map else { return }
+    if map.frame != bounds { map.frame = bounds }
+    guard bounds.isEmpty == false, let region = pendingRegion else { return }
+    pendingRegion = nil
+    map.setRegion(region, animated: false)
   }
 }
 
