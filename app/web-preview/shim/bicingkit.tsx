@@ -261,7 +261,7 @@ export interface FieldProps extends Shared {
   defaultValue?: string
   placeholder?: string
   secure?: boolean
-  keyboard?: 'default' | 'email' | 'number'
+  keyboard?: 'default' | 'email' | 'number' | 'code'
   contentType?: 'username' | 'password' | 'oneTimeCode'
   returnKey?: 'default' | 'next' | 'go' | 'done'
   textColor?: string
@@ -327,4 +327,47 @@ export const Location = {
     const position = position_()
     return position !== undefined ? Promise.resolve(position) : Promise.reject(new Error('No position in the preview'))
   },
+}
+
+export type ScannerState = 'starting' | 'running' | 'stopped' | 'denied' | 'unavailable'
+export interface ScannerProps extends Shared {
+  active: boolean
+  torch?: boolean
+  onCode: (text: string) => void
+  onState?: (state: ScannerState) => void
+}
+
+/**
+ * The camera, faked: a dark street scene. `cam=denied` or `cam=unavailable` reports that state; `qr=<text>` reads that
+ * text once, 0.8 s after the camera starts.
+ */
+export function Scanner({ active, torch, onCode, onState, layout, style }: ScannerProps) {
+  const latest = useRef({ onCode, onState })
+  latest.current = { onCode, onState }
+  const read = useRef(false)
+  useLayoutEffect(() => {
+    const cam = urlParams.get('cam')
+    if (cam === 'denied' || cam === 'unavailable') {
+      latest.current.onState?.(cam)
+      return
+    }
+    if (active === false) {
+      latest.current.onState?.('stopped')
+      return
+    }
+    latest.current.onState?.('running')
+    const qr = urlParams.get('qr')
+    if (qr === null || read.current) return
+    const timer = setTimeout(() => {
+      read.current = true
+      latest.current.onCode(qr)
+    }, 800)
+    return () => clearTimeout(timer)
+  }, [active])
+  const css: CSSProperties = {
+    ...layoutCss(layout as never),
+    ...styleCss(style as never),
+    background: torch === true ? 'radial-gradient(circle at 50% 45%, #8a8f86 0%, #3a3d39 45%, #121312 100%)' : 'radial-gradient(circle at 50% 45%, #4b504a 0%, #262826 45%, #0b0c0b 100%)',
+  }
+  return <div style={css} />
 }

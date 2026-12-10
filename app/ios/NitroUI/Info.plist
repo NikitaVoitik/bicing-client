@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDisplayName</key>
 	<string>Bicing</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Bicing reads the QR code on a bike to unlock it.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Bicing shows where you are on the map and which stations are closest.</string>
 	<key>NSAppTransportSecurity</key>

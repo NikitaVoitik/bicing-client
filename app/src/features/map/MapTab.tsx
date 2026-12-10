@@ -5,6 +5,7 @@ import { useFavourites } from '../../data/favourites'
 import { getLocation, locate, useLocation } from '../../data/location'
 import { prefetchPredictions } from '../../data/predictions'
 import { getPrefs, setPrefs, usePrefs } from '../../data/prefs'
+import { useRide } from '../../data/ride'
 import type { Ranked } from '../../data/ranking'
 import { useLiveRefresh, useStations } from '../../data/stations'
 import { ago } from '../../lib/format'
@@ -15,6 +16,8 @@ import { useBannerSpace } from '../../shell/banners'
 import { useTabVisible } from '../../shell/Main'
 import { gutter, radius, useTheme } from '../../theme'
 import { RoundButton, Segmented } from '../../ui/Basics'
+import { Icon } from '../../ui/Icon'
+import { Pressable } from '../../ui/Pressable'
 import { TAB_BAR_HEIGHT } from '../../ui/Screen'
 import { Txt } from '../../ui/Txt'
 import { NearbySheet, detentHeight, launchState, type Detent, type SheetList } from './NearbySheet'
@@ -50,6 +53,7 @@ export function MapTab() {
   const favourites = useFavourites()
   const location = useLocation()
   const prefs = usePrefs()
+  const riding = useRide().open !== undefined
   const map = useRef<MapRef>(null)
   const banner = useBannerSpace()
   const [frame, size] = useMeasured()
@@ -166,9 +170,22 @@ export function MapTab() {
           {/* It rides on the sheet's edge, so at full height it would sit on the controls: there the map is mostly
               covered anyway, and the button comes back when the sheet comes down. */}
           {sheet.detent === 'full' ? null : (
-            <View layout={{ position: 'absolute', right: gutter, bottom: bottom + covered + 12 }}>
-              <RoundButton name="locate" size={48} onPress={() => void centreOnMe()} />
-            </View>
+            <>
+              {/* Unlock sits opposite: the thumb's side is free for it. Not while riding, one bike at a time. */}
+              {riding ? null : (
+                <View layout={{ position: 'absolute', left: gutter, bottom: bottom + covered + 12 }}>
+                  <Pressable onPress={() => nav.push('Unlock')} haptic="light" layout={{ height: 48, paddingLeft: 16, paddingRight: 20, flexDirection: 'row', alignItems: 'center', gap: 8 }} style={{ background: theme.accent, cornerRadius: 24 }}>
+                    <Icon name="scan" size={20} bold color={theme.onAccent} />
+                    <Txt size={15.5} weight="semibold" color={theme.onAccent} lines={1} capped>
+                      {'Unlock'}
+                    </Txt>
+                  </Pressable>
+                </View>
+              )}
+              <View layout={{ position: 'absolute', right: gutter, bottom: bottom + covered + 12 }}>
+                <RoundButton name="locate" size={48} onPress={() => void centreOnMe()} />
+              </View>
+            </>
           )}
           <NearbySheet
             full={full}

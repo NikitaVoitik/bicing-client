@@ -44,6 +44,13 @@ final class HybridNativeField: HybridNativeFieldSpec {
       case "number":
         view.keyboardType = .numberPad
         view.autocorrectionType = .no
+      case "code":
+        // Letters and digits as printed: no capitals added, no corrections, no spelling marks.
+        view.keyboardType = .asciiCapable
+        view.autocapitalizationType = .none
+        view.autocorrectionType = .no
+        view.spellCheckingType = .no
+        view.smartDashesType = .no
       default:
         view.keyboardType = .default
       }

@@ -1,4 +1,4 @@
-// The preview's network rule, installed before any app module loads. Nothing here ever calls the reservation endpoint.
+// The preview's network rule, installed before any app module loads. Nothing here ever calls the reservation or unlock endpoints.
 //   The public Bicing feeds (GBFS, the SMOU map feed, predictions) go through the preview server's /__proxy, so the
 //   map shows live data. Account calls never leave the page: with `acct=demo` they get the preview stand-ins below
 //   (for looking at the signed-in screens); otherwise they fail like a phone with no signal.
@@ -10,6 +10,9 @@ const PUBLIC = [
   'https://api.bsmsa.eu/ext/srvl/bsm/smou/maps/api-pois/bicing/stations/availability',
   'https://api.bsmsa.eu/ext/srvl/bsm/maas/app/bicing-api/bicing-dispo/',
 ]
+
+/** Set once the mocked unlock answered: with `unlockRide=1` the next open-trips poll then finds a ride. */
+let unlocked = false
 
 const DEMO: [RegExp, unknown][] = [
   [/\/bicing-api\/bicing\/info\//, { planName: 'Tarifa Plana', status: 'ACTIVE', startTime: '2026-03-01T00:00:00Z', endTime: '2027-02-28T23:59:59Z', autoRenew: true, virtualKey: true, vinculationStatus: 'LINKED' }],
@@ -28,6 +31,23 @@ function json(body: unknown, status = 200): Response {
  * adds a strike when it runs out. `reserve=` picks the answer: `ok` (default), `aborted` (HTTP 200 with
  * status ABORTED, as captured), `http` (503), `network` (no connection) or `timeout` (no answer until the app gives up).
  */
+/**
+ * The unlock call, mocked: it never reaches Bicing, where it would release a real bike. `unlock=` picks the answer:
+ * `ok` (default, as captured), `refused` (HTTP 200 with another code), `http` (503), `network` or `timeout`.
+ */
+async function mockUnlock(init: RequestInit | undefined): Promise<Response> {
+  const outcome = urlParams.get('unlock') ?? 'ok'
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  if (outcome === 'network') throw new TypeError('Network request failed (preview: unlock=network)')
+  if (outcome === 'timeout') {
+    return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
+  }
+  if (outcome === 'http') return json({ message: 'Service unavailable' }, 503)
+  if (outcome === 'refused') return json({ code: 'BIKE_NOT_AVAILABLE', message: 'This bike is not available.' })
+  unlocked = true
+  return json({ code: 'QR_CODE_UNLOCK_REQUEST_SENT', message: 'Request sent to unlock using QR code.' })
+}
+
 async function mockReservation(init: RequestInit | undefined): Promise<Response> {
   const sent = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as { stationId?: number; vehicleCategory?: string }
   const outcome = urlParams.get('reserve') ?? 'ok'
@@ -47,6 +67,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (PUBLIC.some((prefix) => url.startsWith(prefix))) return real(`/__proxy?u=${encodeURIComponent(url)}`, init)
   if (urlParams.get('acct') === 'demo') {
     if (/\/customer\/v3\/profile\/reservations$/.test(url) && init?.method === 'POST') return mockReservation(init)
+    if (/\/customer\/v3\/bikes\/[^/]+\/geofence-unlock$/.test(url) && init?.method === 'POST') return mockUnlock(init)
+    if (unlocked && urlParams.get('unlockRide') === '1' && /\/customer\/v3\/profile\/trips\?open=True/.test(url)) {
+      return json({ tripCount: 1, trips: [{ id: 'preview-unlock', startTime: new Date().toISOString() }] })
+    }
     if (/\/customer\/v3\/profile$/.test(url)) return json({ canReserve: urlParams.get('canReserve') !== '0', canRent: true, canRentElectrical: urlParams.get('canRentElectrical') !== '0' })
     for (const [pattern, body] of DEMO) if (pattern.test(url)) return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
   }

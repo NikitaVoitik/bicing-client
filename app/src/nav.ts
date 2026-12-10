@@ -13,6 +13,8 @@ export type Routes = {
   Login: undefined
   /** This month's rides. */
   Rides: undefined
+  /** Scan a bike's QR code, or type its code, to unlock it. */
+  Unlock: undefined
 }
 
 export type RouteName = keyof Routes

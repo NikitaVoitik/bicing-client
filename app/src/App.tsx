@@ -10,6 +10,7 @@ import { AccountTab, screens as accountScreens } from './features/account'
 import { FavouritesTab } from './features/favourites'
 import { MapTab } from './features/map'
 import { screens as stationScreens } from './features/station'
+import { screens as unlockScreens } from './features/unlock'
 import type { RouteName, Routes, ScreenDef, ScreenMap } from './nav'
 import { Main, type TabDef } from './shell/Main'
 import { setTab } from './shell/tabs'
@@ -32,7 +33,7 @@ function MainScreen() {
   )
 }
 
-const featureScreens: ScreenMap = { ...stationScreens, ...accountScreens }
+const featureScreens: ScreenMap = { ...stationScreens, ...accountScreens, ...unlockScreens }
 
 // Counts and positions from the cache are drawn at once; this brings them up to date.
 void refreshStations()

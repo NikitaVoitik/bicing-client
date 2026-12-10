@@ -10,7 +10,7 @@ export declare class NativeField extends View {
   placeholder: string
   /** Masks the text (passwords). */
   secure: boolean
-  /** `'default'`, `'email'` or `'number'`. */
+  /** `'default'`, `'email'`, `'number'` or `'code'` (letters and digits, no capitals or corrections). */
   keyboard: string
   /** AutoFill hint: `'username'`, `'password'`, `'oneTimeCode'` or `''`. */
   contentType: string

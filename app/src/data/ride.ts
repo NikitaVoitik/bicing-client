@@ -50,9 +50,9 @@ export function rememberFirstTrip(raw: readonly unknown[]): void {
   }
 }
 
-async function check(): Promise<void> {
+async function check(force = false): Promise<void> {
   // Starts and foreground switches can come close together: one answer serves them all.
-  if (inFlight || getSession() === undefined || Date.now() - lastCheck < RIDE_POLL_MS / 3) return
+  if (inFlight || getSession() === undefined || (force === false && Date.now() - lastCheck < RIDE_POLL_MS / 3)) return
   inFlight = true
   try {
     const answer = await fetchTrips(true)
@@ -66,6 +66,11 @@ async function check(): Promise<void> {
   } finally {
     inFlight = false
   }
+}
+
+/** Asks now, whatever the timer says: right after an unlock, to see the ride start. */
+export function checkRideNow(): Promise<void> {
+  return check(true)
 }
 
 function start(): void {

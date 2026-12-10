@@ -18,8 +18,10 @@ import map from '../assets/icons/map.svg'
 import minus from '../assets/icons/minus.svg'
 import plus from '../assets/icons/plus.svg'
 import refresh from '../assets/icons/refresh.svg'
+import scan from '../assets/icons/scan.svg'
 import spinner from '../assets/icons/spinner.svg'
 import star from '../assets/icons/star.svg'
+import torch from '../assets/icons/torch.svg'
 import starFilled from '../assets/icons/star-filled.svg'
 import user from '../assets/icons/user.svg'
 import walk from '../assets/icons/walk.svg'
@@ -40,8 +42,10 @@ import mapBold from '../assets/icons/bold/map.svg'
 import minusBold from '../assets/icons/bold/minus.svg'
 import plusBold from '../assets/icons/bold/plus.svg'
 import refreshBold from '../assets/icons/bold/refresh.svg'
+import scanBold from '../assets/icons/bold/scan.svg'
 import spinnerBold from '../assets/icons/bold/spinner.svg'
 import starBold from '../assets/icons/bold/star.svg'
+import torchBold from '../assets/icons/bold/torch.svg'
 import starFilledBold from '../assets/icons/bold/star-filled.svg'
 import userBold from '../assets/icons/bold/user.svg'
 import walkBold from '../assets/icons/bold/walk.svg'
@@ -49,7 +53,7 @@ import walkBold from '../assets/icons/bold/walk.svg'
 /** Stroke 1.7: drawn at 20 or larger. */
 const regular = {
   bike, bolt, check, 'chevron-down': chevronDown, 'chevron-left': chevronLeft, 'chevron-right': chevronRight, close, dock, history, info, locate, lock,
-  logout, map, minus, plus, refresh, spinner, star, 'star-filled': starFilled, user, walk,
+  logout, map, minus, plus, refresh, scan, spinner, star, 'star-filled': starFilled, torch, user, walk,
 }
 
 export type IconName = keyof typeof regular
@@ -58,7 +62,8 @@ export type IconName = keyof typeof regular
 const bold: Record<IconName, ImageLoader> = {
   bike: bikeBold, bolt: boltBold, check: checkBold, 'chevron-down': chevronDownBold, 'chevron-left': chevronLeftBold, 'chevron-right': chevronRightBold,
   close: closeBold, dock: dockBold, history: historyBold, info: infoBold, locate: locateBold, lock: lockBold, logout: logoutBold, map: mapBold, minus: minusBold,
-  plus: plusBold, refresh: refreshBold, spinner: spinnerBold, star: starBold, 'star-filled': starFilledBold, user: userBold, walk: walkBold,
+  plus: plusBold, refresh: refreshBold, scan: scanBold, spinner: spinnerBold, star: starBold, 'star-filled': starFilledBold, torch: torchBold, user: userBold,
+  walk: walkBold,
 }
 
 /**

@@ -233,3 +233,58 @@ export async function reserveBike(stationId: string, category: VehicleCategory):
     return { ok: false, kind: 'network', timedOut: false, message: error instanceof Error ? error.message : 'Something went wrong' }
   }
 }
+
+// ---- unlock (docs/API.md, section 6) ----
+
+/** The one answer seen to an unlock that went through. */
+export const UNLOCK_SENT = 'QR_CODE_UNLOCK_REQUEST_SENT'
+
+export type UnlockResult =
+  /** Bicing passed the request on to the bike. It does not say the bike opened: a ride showing up does. */
+  | { ok: true; code: string }
+  /** Bicing answered, and said no (a code other than the one seen on success). `message` is Bicing's own text. */
+  | { ok: false; kind: 'refused'; status: number; code: string; message: string }
+  /** A non-2xx answer without a code, or no session (`status` 401). */
+  | { ok: false; kind: 'http'; status: number; message: string }
+  /** No answer. `timedOut`: the request went out, so the bike may still open. */
+  | { ok: false; kind: 'network'; timedOut: boolean; message: string }
+
+function codeAndMessage(body: unknown): { code?: string; message?: string } {
+  if (typeof body !== 'object' || body === null) return {}
+  const item = body as Record<string, unknown>
+  const code = typeof item.code === 'string' && item.code !== '' ? item.code : typeof item.errorCode === 'string' && item.errorCode !== '' ? item.errorCode : undefined
+  const message = typeof item.message === 'string' && item.message !== '' ? item.message : undefined
+  return { code: code, message: message }
+}
+
+/** Reads a 2xx answer to `geofence-unlock`. Only the code seen on success counts as sent. */
+export function decodeUnlock(body: unknown, status = 200): UnlockResult {
+  const { code, message } = codeAndMessage(body)
+  if (code === UNLOCK_SENT) return { ok: true, code: code }
+  return { ok: false, kind: 'refused', status: status, code: code ?? 'NO_CODE', message: message ?? 'Bicing did not say why.' }
+}
+
+/**
+ * Unlocks a bike: `POST /customer/v3/bikes/{bikeId}/geofence-unlock` with the phone's position. This releases a real
+ * bike and starts a ride. Never call it from tests or the web preview's live mode.
+ */
+export async function unlockBike(bikeId: string, at: { lat: number; lon: number }): Promise<UnlockResult> {
+  try {
+    const body = await pbscRequest<unknown>(`/bikes/${encodeURIComponent(bikeId)}/geofence-unlock`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ latitude: at.lat, longitude: at.lon, bluetoothMacList: [] }),
+      timeoutMs: 20000,
+    })
+    return decodeUnlock(body)
+  } catch (error) {
+    if (error instanceof SignedOutError) return { ok: false, kind: 'http', status: 401, message: 'Not logged in' }
+    if (error instanceof HttpError) {
+      const { code, message } = codeAndMessage(error.body)
+      if (code !== undefined) return { ok: false, kind: 'refused', status: error.status, code: code, message: message ?? error.message }
+      return { ok: false, kind: 'http', status: error.status, message: error.message }
+    }
+    if (error instanceof NetworkError) return { ok: false, kind: 'network', timedOut: error.timedOut, message: error.message }
+    return { ok: false, kind: 'network', timedOut: false, message: error instanceof Error ? error.message : 'Something went wrong' }
+  }
+}

@@ -16,7 +16,7 @@ export interface FieldProps extends Omit<SharedViewProps, 'children'> {
   defaultValue?: string
   placeholder?: string
   secure?: boolean
-  keyboard?: 'default' | 'email' | 'number'
+  keyboard?: 'default' | 'email' | 'number' | 'code'
   contentType?: 'username' | 'password' | 'oneTimeCode'
   returnKey?: 'default' | 'next' | 'go' | 'done'
   textColor?: string
