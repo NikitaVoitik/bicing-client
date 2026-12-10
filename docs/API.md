@@ -148,13 +148,16 @@ Response 200:
  "reservationTtl": 319, "strikes": 0, "status": null, "tripId": null,
  "systemUid": "<uuid>", "vehicleCategory": "ELECTRICAL_BIKE"}
 ```
-- `reservationTtl` is in seconds (about 5 min). The client must count it down; the app polls no status after reserving.
-- `strikes` is most likely a penalty counter for reservations that expire.
+- `reservationTtl` is in seconds (319, about 5 min). The client must count it down; the app polls no status after reserving.
+- `vehicleCategory` is `ELECTRICAL_BIKE` or `MECHANICAL_BIKE` (both captured).
+- **A failure still returns HTTP 200.** A refused reservation comes back as
+  `{"reservationId": 28583427, "stationId": 505, "reservationTtl": null, "strikes": 1, "status": "ABORTED", "systemUid": null, ...}`.
+  Success means `status == null` and `reservationTtl != null`. No error code or reason is given.
+- `strikes` counts reservations that **expired without an unlock**: it went from 0 to 1 after the first one ran out. The limit and the penalty are unknown.
+- **There is no cancel.** The SMOU app has no cancel button, and no cancel call exists.
 - `GET /customer/v3/profile` carries `canReserve`, `canRent` and `canRentElectrical`, so gate the Reserve button on them.
-- The mechanical value of `vehicleCategory` is not seen yet; it is probably `MECHANICAL_BIKE`.
-- Cancel and unlock are not captured yet.
 
-## 6. Not found yet: unlock / ride / cancel reservation
+## 6. Not found yet: unlock / ride
 
 Unlocking a bike, the active trip, ride history, and e-bike reservation live **only in the native SMOU app**, not in the web bundles.
 Clues:
