@@ -163,9 +163,13 @@ export function MapTab() {
       </View>
       {full > 0 ? (
         <>
-          <View layout={{ position: 'absolute', right: gutter, bottom: bottom + covered + 12 }}>
-            <RoundButton name="locate" size={48} onPress={() => void centreOnMe()} />
-          </View>
+          {/* It rides on the sheet's edge, so at full height it would sit on the controls: there the map is mostly
+              covered anyway, and the button comes back when the sheet comes down. */}
+          {sheet.detent === 'full' ? null : (
+            <View layout={{ position: 'absolute', right: gutter, bottom: bottom + covered + 12 }}>
+              <RoundButton name="locate" size={48} onPress={() => void centreOnMe()} />
+            </View>
+          )}
           <NearbySheet
             full={full}
             bottom={bottom}

@@ -27,5 +27,5 @@ bun app/web-preview/capture.ts --route station --params '{"id":"1"}' --theme dar
 The public feeds (GBFS, the SMOU map feed, predictions) are live through the server's `/__proxy`, limited to those
 hosts. Every other request fails as if offline. The reservation call is never sent anywhere: `shim/net.ts` answers it.
 
-`capture.ts` also takes `--tap "Label"` (repeatable) to tap a text before the shot and `--scrollto "Label"` to scroll a
-text into view.
+`capture.ts` also takes `--tap "Label"` (repeatable) to tap a text before the shot, `--drag "Label,dy"` to drag a text
+by `dy` points (`"Best bet,-400"` pulls the sheet to full height) and `--scrollto "Label"` to scroll a text into view.

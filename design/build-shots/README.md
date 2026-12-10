@@ -14,3 +14,4 @@ reservation answers are the preview's mock, never the real endpoint.
 | `6-reserve-refused-*` | Refusal (HTTP 200, status ABORTED) and its actions | `acct=demo&reserve=aborted --tap "Reserve an e-bike"` |
 | `7-settings-*` | Settings in the Account tab | `--route account --query acct=demo&strikes=1 --scrollto "Bike type"` |
 | `8-ride-docks-*` | During a ride: map in docks, Nearest free docks | `acct=demo&ride=1&view=nearest` |
+| `9-sheet-full-*` | Sheet at full height on Best bet (no locate button over the controls) | `view=bestbet --drag "Best bet,-400"` |
