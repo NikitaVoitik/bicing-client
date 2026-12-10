@@ -5,7 +5,7 @@ import { useArrivalPredictions } from '../../data/predictions'
 import type { Prefs } from '../../data/prefs'
 import { forecastPercent, rankBestBet, rankNearest, verdict, type BikeType, type Ranked } from '../../data/ranking'
 import { useStations } from '../../data/stations'
-import { distance, stationName } from '../../lib/format'
+import { distance, plural, stationName } from '../../lib/format'
 import { gutter, radius, useTheme, type Theme } from '../../theme'
 import { Button, Segmented } from '../../ui/Basics'
 import { Icon } from '../../ui/Icon'
@@ -27,7 +27,7 @@ const TYPE_WORDS: Record<BikeType, { one: string; many: string }> = {
 }
 
 export function typeWord(type: BikeType, count: number): string {
-  return count === 1 ? TYPE_WORDS[type].one : TYPE_WORDS[type].many
+  return plural(count, TYPE_WORDS[type].one, TYPE_WORDS[type].many)
 }
 
 /** How far up each detent shows the sheet, in points, for a sheet that can be at most `full` tall. */
@@ -269,7 +269,7 @@ function SheetBody({ list, prefs, selectedId, onPick, onOpen, active, now }: { l
     <View layout={{ gap: 2 }}>
       {answer.skipped > 0 ? (
         <Txt size={13} tone="text2" layout={{ paddingVertical: 6 }}>
-          {`${answer.skipped} nearer ${answer.skipped === 1 ? 'station has' : 'stations have'} no ${what} right now`}
+          {`${answer.skipped} nearer ${plural(answer.skipped, 'station has', 'stations have')} no ${what} right now`}
         </Txt>
       ) : null}
       {answer.rows.length === 0 ? <Notice text={`No ${what} anywhere near right now.`} /> : null}
@@ -382,7 +382,7 @@ function StationRow({ row, rank, type, docks, selected, onPress }: { row: Ranked
         </View>
         {docks || type !== 'any' ? (
           <Txt size={11.5} tone="text2" lines={1}>
-            {docks ? (row.count === 1 ? 'dock' : 'docks') : typeWord(type, row.count)}
+            {docks ? plural(row.count, 'dock') : typeWord(type, row.count)}
           </Txt>
         ) : (
           <Split row={row} small />

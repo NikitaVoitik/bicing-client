@@ -8,7 +8,7 @@ import { usePrefs } from '../../data/prefs'
 import { useReservation } from '../../data/reservation'
 import { arrivalProbability, bikesOf, chanceOf, forecastPercent, walkMinutes } from '../../data/ranking'
 import { isInService, useLiveRefresh, useStations, type StationLive } from '../../data/stations'
-import { ago, clock, distance, stationName } from '../../lib/format'
+import { ago, clock, counted, distance, stationName } from '../../lib/format'
 import { metresBetween } from '../../lib/geo'
 import type { ScreenMap, ScreenProps } from '../../nav'
 import { HALF_SHEET } from '../../nav'
@@ -148,11 +148,11 @@ function Counts({ live, capacity, inService }: { live: StationLive; capacity: nu
       </View>
       <View layout={{ flexDirection: 'row', gap: 10 }}>
         <BigCount icon="dock" label="Free docks" value={live.docks} color={countColor(theme, live.docks, inService)} />
-        <BigCount icon="lock" label="Out of use" value={live.disabledBikes} detail={live.disabledDocks > 0 ? `+${live.disabledDocks} docks` : undefined} color={theme.outline} />
+        <BigCount icon="lock" label="Out of use" value={live.disabledBikes} detail={live.disabledDocks > 0 ? `+${counted(live.disabledDocks, 'dock')}` : undefined} color={theme.outline} />
       </View>
       {capacity > 0 ? (
         <Txt size={12.5} tone="text3">
-          {`${capacity} docks in all`}
+          {`${counted(capacity, 'dock')} in all`}
         </Txt>
       ) : null}
     </View>

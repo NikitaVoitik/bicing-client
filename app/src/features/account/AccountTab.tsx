@@ -6,7 +6,7 @@ import { clearAccountData, refreshAccount, useAccount } from '../../data/account
 import { setPrefs, usePrefs, type BikeType, type LaunchView, type WalkLimit } from '../../data/prefs'
 import { clearReservation, useReservation } from '../../data/reservation'
 import { FIRST_TRIP_KEY } from '../../data/ride'
-import { ago, day } from '../../lib/format'
+import { ago, counted, day } from '../../lib/format'
 import { kv } from '../../lib/storage'
 import { useNav } from '../../nav'
 import { useTabVisible } from '../../shell/Main'
@@ -147,7 +147,7 @@ function SignedIn({ email, appearance }: { email: string; appearance: React.Reac
               <GroupRow
                 key={sub.id}
                 title={sub.planName || sub.type || 'Subscription'}
-                subtitle={[statusWord(sub.status), sub.endTime !== undefined ? `until ${day(sub.endTime, now)}` : undefined, sub.maxBikes !== undefined ? `${sub.maxBikes} bike${sub.maxBikes === 1 ? '' : 's'} at a time` : undefined].filter((part) => part !== undefined && part !== '').join(' · ')}
+                subtitle={[statusWord(sub.status), sub.endTime !== undefined ? `until ${day(sub.endTime, now)}` : undefined, sub.maxBikes !== undefined ? `${counted(sub.maxBikes, 'bike')} at a time` : undefined].filter((part) => part !== undefined && part !== '').join(' · ')}
                 last={index === all.length - 1}
               />
             ))}

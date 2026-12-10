@@ -83,3 +83,13 @@ export function stationName(raw: string): string {
     })
     .join(' ')
 }
+
+/** `one` for a count of 1, else `many` (default: `one` + `s`): `plural(1, 'e-bike')` is `e-bike`. */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return count === 1 ? one : many
+}
+
+/** A count and its noun: `1 free dock`, `3 free docks`, `0 strikes`. */
+export function counted(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${plural(count, one, many)}`
+}

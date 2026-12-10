@@ -202,9 +202,14 @@ final class StationPinView: MKAnnotationView {
     case .unknown: return "No counts yet"
     case .closed: return "Out of service"
     default:
-      if look.showsDocks { return "\(look.docks) free docks" }
-      return "\(look.mechanical) mechanical, \(look.electric) e-bikes, \(look.docks) free docks"
+      if look.showsDocks { return counted(look.docks, "free dock") }
+      return "\(counted(look.mechanical, "mechanical bike")), \(counted(look.electric, "e-bike")), \(counted(look.docks, "free dock"))"
     }
+  }
+
+  /// A count and its noun, as the app's `counted` in TypeScript: `1 e-bike`, `0 e-bikes`.
+  static func counted(_ count: Int, _ one: String, _ many: String? = nil) -> String {
+    "\(count) \(count == 1 ? one : many ?? one + "s")"
   }
 }
 
@@ -240,6 +245,6 @@ final class StationClusterView: MKAnnotationView {
     if bounds.size.width != size { frame = CGRect(x: 0, y: 0, width: size, height: size) }
     ring.layout(size: size, lineWidth: 5)
     ring.apply(look, style: style, font: Self.font, inverted: true)
-    accessibilityLabel = "\(stations.count) stations: \(StationPinView.describe(look))"
+    accessibilityLabel = "\(StationPinView.counted(stations.count, "station")): \(StationPinView.describe(look))"
   }
 }

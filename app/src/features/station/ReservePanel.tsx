@@ -10,7 +10,7 @@ import { categoryWord, otherCategory, rankBestBet, reservePlan, type Ranked } fr
 import { dismissFailure, markNoteSeen, reserve, useReservation } from '../../data/reservation'
 import { useRide } from '../../data/ride'
 import { getStations, useStations, type StationInfo, type StationLive } from '../../data/stations'
-import { clock, elapsed, stationName } from '../../lib/format'
+import { clock, counted, elapsed, stationName } from '../../lib/format'
 import { useNav } from '../../nav'
 import { radius, useTheme } from '../../theme'
 import { Button } from '../../ui/Basics'
@@ -127,7 +127,7 @@ export function ReservePanel({ info, live, onMove }: { info: StationInfo; live: 
 
   const busy = pending?.stationId === info.id
   const strikes = reservation.strikes
-  const strikeWords = strikes !== undefined && strikes.count > 0 ? ` You have ${strikes.count} ${strikes.count === 1 ? 'strike' : 'strikes'}.` : ''
+  const strikeWords = strikes !== undefined && strikes.count > 0 ? ` You have ${counted(strikes.count, 'strike')}.` : ''
   return (
     <View layout={{ gap: 8 }}>
       {reservation.noteSeen === false ? (

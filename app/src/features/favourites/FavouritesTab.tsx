@@ -3,7 +3,7 @@ import { View } from 'nitro-ui-renderer'
 import { useFavourites } from '../../data/favourites'
 import { useLocation } from '../../data/location'
 import { isInService, useLiveRefresh, useStations, type StationInfo, type StationLive } from '../../data/stations'
-import { ago, distance, stationName } from '../../lib/format'
+import { ago, distance, plural, stationName } from '../../lib/format'
 import { metresBetween } from '../../lib/geo'
 import { useNav } from '../../nav'
 import { useTabVisible } from '../../shell/Main'
@@ -78,8 +78,8 @@ function FavouriteCard({ info, live, away, onPress }: { info: StationInfo; live:
       ) : (
         <View layout={{ flexDirection: 'row', gap: 8 }}>
           <Stat icon="bike" label="mech" value={live.mechanical} color={countColor(theme, live.mechanical, true)} />
-          <Stat icon="bolt" label="e-bikes" value={live.electric} color={countColor(theme, live.electric, true)} />
-          <Stat icon="dock" label="docks" value={live.docks} color={countColor(theme, live.docks, true)} />
+          <Stat icon="bolt" label={plural(live.electric, 'e-bike')} value={live.electric} color={countColor(theme, live.electric, true)} />
+          <Stat icon="dock" label={plural(live.docks, 'dock')} value={live.docks} color={countColor(theme, live.docks, true)} />
         </View>
       )}
     </Card>
