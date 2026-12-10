@@ -382,7 +382,7 @@ function StationRow({ row, rank, type, docks, selected, onPress }: { row: Ranked
         </View>
         {docks || type !== 'any' ? (
           <Txt size={11.5} tone="text2" lines={1}>
-            {docks ? 'docks' : typeWord(type, row.count)}
+            {docks ? (row.count === 1 ? 'dock' : 'docks') : typeWord(type, row.count)}
           </Txt>
         ) : (
           <Split row={row} small />
