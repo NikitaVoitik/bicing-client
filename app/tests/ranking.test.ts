@@ -1,7 +1,7 @@
 // Unit tests for the pure rules behind the nearby sheet and Reserve. Run: `bun test` in app/.
 import { describe, expect, test } from 'bun:test'
 import type { StationInfo, StationLive } from '../src/api/public'
-import { bestBetScore, bikesOf, chanceOf, forecastPercent, otherCategory, rankBestBet, rankNearest, reservePlan, walkMinutes } from '../src/data/ranking'
+import { arrivalProbability, bestBetScore, bikesOf, chanceOf, forecastPercent, otherCategory, rankBestBet, rankNearest, reservePlan, walkMinutes } from '../src/data/ranking'
 
 const ORIGIN = { lat: 41.387, lon: 2.17 }
 
@@ -64,10 +64,16 @@ describe('Nearest', () => {
 
 describe('Best bet', () => {
   test('a likely station a little further beats a near one that will be empty', () => {
-    const rows = rankBestBet(input([['near', 80, live(1, 0)], ['far', 400, live(6, 2)]]), 'any', { 15: { near: 0.2, far: 0.97 } }, 10)
+    // near: 5 min away, 1 bike now, 20 % by +15. far: 6 min away, 8 bikes, 97 % by +15.
+    const rows = rankBestBet(input([['near', 300, live(1, 0)], ['far', 400, live(6, 2)]]), 'any', { 15: { near: 0.2, far: 0.97 } }, 10)
     expect(rows.map((r) => r.id)).toEqual(['far', 'near'])
     expect(rows[0]?.chance).toBe('high')
-    expect(rows[0]?.probability).toBe(0.97)
+    expect(rows[0]?.probability).toBeCloseTo(1 - 0.03 * (6 / 15))
+    expect(rows[1]?.probability).toBeCloseTo(1 - 0.8 * (5 / 15))
+  })
+  test('a station a minute away with a bike now is not judged by the quarter-hour forecast', () => {
+    const [row] = rankBestBet(input([['a', 60, live(3, 0)]]), 'any', { 15: { a: 0.2 } }, 10)
+    expect(row?.chance).toBe('high')
   })
   test('respects the walking limit, the type and the excluded station', () => {
     const data = input([['a', 100, live(0, 3)], ['b', 300, live(2, 0)], ['c', 2000, live(5, 5)]])
@@ -99,5 +105,33 @@ describe('Reserve plan', () => {
     expect(otherCategory(live(2, 1), 'ELECTRICAL_BIKE', true)).toBe('MECHANICAL_BIKE')
     expect(otherCategory(live(0, 1), 'ELECTRICAL_BIKE', true)).toBeUndefined()
     expect(otherCategory(live(2, 1), 'MECHANICAL_BIKE', false)).toBeUndefined()
+  })
+})
+
+describe('arrivalProbability', () => {
+  const slots = { 15: 0.4, 30: 0.2, 60: 0.1 } as const
+  const slot = (offset: 15 | 30 | 60): number | undefined => slots[offset]
+
+  test('a short walk to a station with a bike now stays close to certain', () => {
+    expect(arrivalProbability(1, 3, slot)).toBeCloseTo(1 - 0.6 / 15)
+    expect(arrivalProbability(1, 3, slot)).toBeGreaterThan(0.95)
+  })
+  test('lands on each forecast at its own minute', () => {
+    expect(arrivalProbability(15, 3, slot)).toBeCloseTo(0.4)
+    expect(arrivalProbability(30, 3, slot)).toBeCloseTo(0.2)
+    expect(arrivalProbability(60, 3, slot)).toBeCloseTo(0.1)
+  })
+  test('interpolates between forecasts and holds the last one beyond an hour', () => {
+    expect(arrivalProbability(20, 3, slot)).toBeCloseTo(0.4 - 0.2 / 3)
+    expect(arrivalProbability(45, 3, slot)).toBeCloseTo(0.15)
+    expect(arrivalProbability(90, 3, slot)).toBeCloseTo(0.1)
+  })
+  test('starts from zero when the station has none of the type now', () => {
+    expect(arrivalProbability(5, 0, slot)).toBeCloseTo(0.4 / 3)
+  })
+  test('is unknown when a slot it needs is missing', () => {
+    expect(arrivalProbability(5, 3, () => undefined)).toBeUndefined()
+    expect(arrivalProbability(20, 3, (offset) => (offset === 15 ? 0.5 : undefined))).toBeUndefined()
+    expect(arrivalProbability(5, 3, (offset) => (offset === 15 ? 0.5 : undefined))).toBeCloseTo(1 - 0.5 / 3)
   })
 })

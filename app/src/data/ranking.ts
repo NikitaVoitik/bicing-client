@@ -31,9 +31,32 @@ export function inService(live: StationLive | undefined): live is StationLive {
   return live !== undefined && live.status === 'IN_SERVICE'
 }
 
-/** The prediction offset (minutes) that covers an arrival `walk` minutes away: +15 up to 15 min, +30, then +60. */
-export function arrivalOffset(walk: number): 15 | 30 | 60 {
-  return walk <= 15 ? 15 : walk <= 30 ? 30 : 60
+/** Forecast slots kept, in minutes ahead. */
+export type ArrivalSlot = 15 | 30 | 60
+
+/**
+ * The chance a bike is still there after a `walk`-minute walk, interpolated in a straight line between known points:
+ * the live count now (certain when it has a bike of the type) and the +15 / +30 / +60 forecasts. Reading the +15
+ * forecast as is for a 1-minute walk would describe a quarter of an hour from now, not the arrival. `undefined` when
+ * a slot the walk falls between is not kept yet.
+ */
+export function arrivalProbability(walk: number, bikesNow: number, slot: (offset: ArrivalSlot) => number | undefined): number | undefined {
+  const points: Array<[number, number | undefined]> = [
+    [0, bikesNow > 0 ? 1 : 0],
+    [15, slot(15)],
+    [30, slot(30)],
+    [60, slot(60)],
+  ]
+  const minutes = Math.max(0, walk)
+  for (let index = 1; index < points.length; index += 1) {
+    const [toMinute, to] = points[index] as [number, number | undefined]
+    if (minutes > toMinute && index < points.length - 1) continue
+    const [fromMinute, from] = points[index - 1] as [number, number | undefined]
+    if (to === undefined || from === undefined) return undefined
+    const t = Math.min(1, (minutes - fromMinute) / (toMinute - fromMinute))
+    return from + (to - from) * t
+  }
+  return undefined
 }
 
 export type Chance = 'high' | 'medium' | 'low' | 'unknown'
@@ -99,7 +122,7 @@ function candidates(input: RankInput, count: (live: StationLive) => number): Ran
 }
 
 function withChance(row: Ranked, predictions: ArrivalPredictions | undefined): Ranked {
-  const probability = predictions?.[arrivalOffset(row.walk)]?.[row.id]
+  const probability = arrivalProbability(row.walk, row.count, (offset) => predictions?.[offset]?.[row.id])
   return { ...row, probability: probability, chance: chanceOf(probability) }
 }
 

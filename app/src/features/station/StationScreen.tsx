@@ -6,7 +6,7 @@ import { useLocation } from '../../data/location'
 import { likelihood, useStationPredictions, type Likelihood } from '../../data/predictions'
 import { usePrefs } from '../../data/prefs'
 import { useReservation } from '../../data/reservation'
-import { arrivalOffset, bikesOf, chanceOf, forecastPercent, walkMinutes } from '../../data/ranking'
+import { arrivalProbability, bikesOf, chanceOf, forecastPercent, walkMinutes } from '../../data/ranking'
 import { isInService, useLiveRefresh, useStations, type StationLive } from '../../data/stations'
 import { ago, clock, distance, stationName } from '../../lib/format'
 import { metresBetween } from '../../lib/geo'
@@ -67,9 +67,11 @@ export function StationScreen({ route, navigation }: ScreenProps<'Station'>) {
   const metres = location.position !== undefined ? metresBetween(location.position, info) : undefined
   const away = metres !== undefined ? distance(metres) : undefined
   const walk = metres !== undefined ? walkMinutes(metres) : undefined
-  // The arrival verdict, from the forecast slot that covers the walk there.
-  const arrival = walk !== undefined && predictions.rows !== undefined ? predictions.rows.find((row) => row.offset === arrivalOffset(walk)) : undefined
   const preferred = bikesOf(live, prefs.bikeType)
+  // The arrival verdict: between the live count now and the forecasts either side of the walk there.
+  const rows = predictions.rows
+  const arrival =
+    walk !== undefined && rows !== undefined ? { probability: arrivalProbability(walk, preferred, (offset) => rows.find((row) => row.offset === offset)?.probability) } : undefined
   const inService = isInService(live)
   const statusWord = live === undefined ? undefined : inService ? undefined : (STATUS_WORDS[live.status] ?? 'Out of service')
   const subtitleParts = [`No. ${info.id}`, away, live !== undefined ? `updated ${ago(live.updatedAt, now)}` : undefined].filter((part): part is string => part !== undefined)
