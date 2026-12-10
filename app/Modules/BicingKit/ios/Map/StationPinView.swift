@@ -180,7 +180,8 @@ final class StationPinView: MKAnnotationView {
     ring.layout(size: size, lineWidth: line)
     let font = big ? Self.fonts.big : look.small ? Self.fonts.tiny : look.label.count > 1 ? Self.fonts.smallWide : Self.fonts.small
     ring.apply(look, style: style, font: font, inverted: false)
-    // MapKit reads the identifier when it adds the view, so a change of selection re-adds the annotation (see the map).
+    // A change of selection restyles the view in place; a selected station hidden in a group is added again instead
+    // (see `selectedId` in the map).
     clusteringIdentifier = big ? nil : Self.clusterId
     displayPriority = big ? .required : station.favourite ? Self.favouritePriority : look.small ? .defaultLow : .defaultHigh
     zPriority = big ? .max : station.favourite ? Self.favouriteZ : .defaultUnselected

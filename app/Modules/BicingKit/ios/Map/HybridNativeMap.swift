@@ -60,18 +60,44 @@ final class HybridNativeMap: HybridNativeMapSpec {
   var selectedId: String = "" {
     didSet {
       guard selectedId != oldValue else { return }
-      var moved: [StationAnnotation] = []
+      ungroupTried = nil
+      var hidden: [StationAnnotation] = []
       for id in [oldValue, selectedId] where id.isEmpty == false {
         guard let station = stations[id] else { continue }
         station.selected = id == selectedId
-        moved.append(station)
+        if station.selected, needsReAdd(station) {
+          hidden.append(station)
+        } else if let pin = map.view(for: station) as? StationPinView {
+          // Restyled in place: size, `clusteringIdentifier` and priority. Removing and adding it again would make
+          // MapKit group the stations around it afresh, which splits neighbouring groups with no zoom.
+          pin.configure()
+        }
       }
-      // The selected station leaves its group and the one before may join one: MapKit only groups annotations as they
-      // are added, so the two are added again. Their views are configured afresh in `viewFor`.
-      guard moved.isEmpty == false else { return }
-      map.removeAnnotations(moved)
-      map.addAnnotations(moved)
+      // A station folded into a group (or hidden by a collision) has no view of its own to change: only adding the
+      // annotation again takes it out. Its view is configured afresh, as selected, in `viewFor`.
+      guard hidden.isEmpty == false else { return }
+      map.removeAnnotations(hidden)
+      map.addAnnotations(hidden)
     }
+  }
+
+  /// The selected station that was last taken out of a group by `viewFor`, so it is tried once per selection.
+  private var ungroupTried: String?
+
+  /// Whether `station` has no view of its own on the map: it is in a group, hidden by a collision, or off screen.
+  private func needsReAdd(_ station: StationAnnotation) -> Bool {
+    if map.view(for: station) == nil { return true }
+    return map.annotations.contains { annotation in
+      guard let cluster = annotation as? MKClusterAnnotation else { return false }
+      return cluster.memberAnnotations.contains { $0 === station }
+    }
+  }
+
+  /// Takes the selected station out of a group MapKit put it in after it was restyled in place.
+  private func ungroup(_ station: StationAnnotation) {
+    guard station.selected, stations[station.id] === station else { return }
+    map.removeAnnotation(station)
+    map.addAnnotation(station)
   }
 
   /// Comma-separated station ids.
@@ -190,6 +216,14 @@ final class HybridNativeMap: HybridNativeMapSpec {
   fileprivate func viewFor(_ annotation: MKAnnotation) -> MKAnnotationView? {
     if annotation is MKUserLocation { return nil }
     if let cluster = annotation as? MKClusterAnnotation {
+      // In case MapKit kept the identifier a selected view had before it was restyled in place and grouped it anyway
+      // on a later pass (a zoom): take it back out, once, after this pass.
+      if let selected = cluster.memberAnnotations.first(where: { ($0 as? StationAnnotation)?.selected == true }) as? StationAnnotation,
+        ungroupTried != selected.id
+      {
+        ungroupTried = selected.id
+        DispatchQueue.main.async { [weak self] in self?.ungroup(selected) }
+      }
       let view = map.dequeueReusableAnnotationView(withIdentifier: StationClusterView.reuseId, for: cluster)
       if let badge = view as? StationClusterView {
         badge.style = style
