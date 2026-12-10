@@ -1,5 +1,6 @@
 // Screenshots a route of the web preview with headless Chrome (Playwright's cached headless shell).
 //   bun app/web-preview/capture.ts --route station --params '{"id":"1"}' --theme dark --query fav=1,2 --out /tmp/s.png
+//   --tap "Label" (repeatable) taps a text first; --scrollto "Label" scrolls it into view before the shot.
 import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -48,6 +49,12 @@ await page.waitForTimeout(Number(arg('wait') ?? '2500'))
 for (const tap of process.argv.flatMap((value, index) => (process.argv[index - 1] === '--tap' ? [value] : []))) {
   await page.getByText(tap, { exact: true }).first().click()
   await page.waitForTimeout(800)
+}
+// --scrollto "Bike type": scrolls the screen so that text is in view (for settings further down a tab).
+const scrollTo = arg('scrollto')
+if (scrollTo !== undefined) {
+  await page.getByText(scrollTo, { exact: true }).first().evaluate((node) => node.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(300)
 }
 await page.locator('#phone').screenshot({ path: out })
 await browser.close()

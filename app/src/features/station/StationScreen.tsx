@@ -4,6 +4,8 @@ import { Linking } from 'nitro-ui-core'
 import { restoreFavourites, getFavourites, toggleFavourite, useFavourites } from '../../data/favourites'
 import { useLocation } from '../../data/location'
 import { likelihood, useStationPredictions, type Likelihood } from '../../data/predictions'
+import { usePrefs } from '../../data/prefs'
+import { arrivalOffset, bikesOf, chanceOf, walkMinutes } from '../../data/ranking'
 import { isInService, useLiveRefresh, useStations, type StationLive } from '../../data/stations'
 import { ago, clock, distance, stationName } from '../../lib/format'
 import { metresBetween } from '../../lib/geo'
@@ -16,13 +18,16 @@ import { Screen } from '../../ui/Screen'
 import { toast } from '../../ui/Toast'
 import { Txt } from '../../ui/Txt'
 import { countColor } from '../map/pins'
+import { chanceColor, typeWord, verdictLine } from '../map/NearbySheet'
+import { ReservePanel } from './ReservePanel'
 
 const STATUS_WORDS: Record<string, string> = { NOT_IN_SERVICE: 'Out of service', PLANNED: 'Not open yet', MAINTENANCE: 'Under maintenance' }
 
 /** One station: what it holds now, what it is likely to hold soon, and the way there. */
-export function StationScreen({ route }: ScreenProps<'Station'>) {
+export function StationScreen({ route, navigation }: ScreenProps<'Station'>) {
   const id = route.params.id
   const theme = useTheme()
+  const prefs = usePrefs()
   const stations = useStations()
   const favourites = useFavourites()
   const location = useLocation()
@@ -46,7 +51,12 @@ export function StationScreen({ route }: ScreenProps<'Station'>) {
     )
   }
 
-  const away = location.position !== undefined ? distance(metresBetween(location.position, info)) : undefined
+  const metres = location.position !== undefined ? metresBetween(location.position, info) : undefined
+  const away = metres !== undefined ? distance(metres) : undefined
+  const walk = metres !== undefined ? walkMinutes(metres) : undefined
+  // The arrival verdict, from the forecast slot that covers the walk there.
+  const arrival = walk !== undefined && predictions.rows !== undefined ? predictions.rows.find((row) => row.offset === arrivalOffset(walk)) : undefined
+  const preferred = bikesOf(live, prefs.bikeType)
   const inService = isInService(live)
   const statusWord = live === undefined ? undefined : inService ? undefined : (STATUS_WORDS[live.status] ?? 'Out of service')
   const subtitleParts = [`No. ${info.id}`, away, live !== undefined ? `updated ${ago(live.updatedAt, now)}` : undefined].filter((part): part is string => part !== undefined)
@@ -62,17 +72,37 @@ export function StationScreen({ route }: ScreenProps<'Station'>) {
     void Linking.openURL(`https://maps.apple.com/?daddr=${info.lat},${info.lon}&dirflg=w`)
   }
 
+  // After reserving elsewhere (a refusal's "Reserve at …"), the sheet moves to that station.
+  const move = (next: string): void => {
+    if (next === id) return
+    navigation.setParams({ id: next })
+  }
+
   return (
     <Screen
       title={stationName(info.name)}
       subtitle={subtitleParts.join(' · ')}
       back="close"
-      right={<RoundButton name={favourite ? 'star-filled' : 'star'} color={favourite ? theme.gold : undefined} onPress={toggle} />}
-      footer={<Button label="Walking directions" icon="walk" kind="ghost" onPress={directions} />}
+      right={
+        <>
+          <RoundButton name="walk" onPress={directions} />
+          <RoundButton name={favourite ? 'star-filled' : 'star'} color={favourite ? theme.gold : undefined} onPress={toggle} />
+        </>
+      }
+      footer={<ReservePanel info={info} live={live} onMove={move} />}
     >
       {statusWord !== undefined ? (
         <Txt size={15} weight="semibold" tone="bad" layout={{ marginBottom: 10 }}>
           {statusWord}
+        </Txt>
+      ) : null}
+      {inService && walk !== undefined && prefs.mode === 'bikes' && preferred > 0 && arrival?.probability !== undefined ? (
+        <Txt size={15} weight="semibold" color={chanceColor(theme, chanceOf(arrival.probability))} lineHeight={20} layout={{ marginBottom: 12 }}>
+          {verdictLine({ walk: walk, probability: arrival.probability, chance: chanceOf(arrival.probability) })}
+        </Txt>
+      ) : inService && prefs.mode === 'bikes' && prefs.bikeType !== 'any' && preferred === 0 ? (
+        <Txt size={15} weight="semibold" tone="text2" layout={{ marginBottom: 12 }}>
+          {`No ${typeWord(prefs.bikeType, 2)} here right now.`}
         </Txt>
       ) : null}
       {live === undefined ? <Empty title="No live counts for this station right now." /> : <Counts live={live} capacity={info.capacity} inService={inService} />}

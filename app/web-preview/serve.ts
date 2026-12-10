@@ -1,6 +1,8 @@
 // The preview server: one page with the app bundle, the app's fonts, and a proxy for the public Bicing feeds.
 //   bun app/web-preview/serve.ts [--port 4778]
 //   http://localhost:4778/?route=map&theme=dark&fav=1,2&at=41.387,2.170&acct=demo
+//   Reservation states: &reserve=ok|aborted|network|timeout|http (what the mocked reserve call answers), &resv=<station id>
+//   (a reservation already held), &strikes=1, &noted=1. Settings: &view=bestbet|nearest, &type=ebike|mechanical, &walk=5
 import { join } from 'node:path'
 import { bundle, fontFaces, FONTS_DIR } from './build'
 
@@ -13,7 +15,24 @@ function fakeJwt(): string {
 
 function page(url: URL): string {
   const fav = (url.searchParams.get('fav') ?? '').split(',').filter((id) => id !== '')
-  const stores: Record<string, Record<string, string>> = { 'bicing.kv': { favourites: JSON.stringify(fav) } }
+  const kv: Record<string, string | number | boolean> = { favourites: JSON.stringify(fav) }
+  // Settings and a held reservation, for looking at those states without tapping through.
+  const view = url.searchParams.get('view')
+  if (view === 'bestbet' || view === 'nearest' || view === 'map') kv['prefs.launchView'] = view
+  const type = url.searchParams.get('type')
+  if (type === 'any' || type === 'ebike' || type === 'mechanical') kv['prefs.bikeType'] = type
+  const walk = Number(url.searchParams.get('walk'))
+  if (walk === 5 || walk === 10 || walk === 15) kv['prefs.walkLimit'] = walk
+  const strikes = url.searchParams.get('strikes')
+  if (strikes !== null) kv['reservation.strikes'] = JSON.stringify({ count: Number(strikes) || 0, at: Date.now() - 3600000 })
+  if (url.searchParams.get('noted') === '1') kv['reservation.noteSeen'] = true
+  const held = url.searchParams.get('resv')
+  if (held !== null && held !== '') {
+    const madeAt = Date.now() - 64000
+    kv['reservation.active'] = JSON.stringify({ id: 'preview', stationId: held, category: url.searchParams.get('cat') === 'mech' ? 'MECHANICAL_BIKE' : 'ELECTRICAL_BIKE', madeAt: madeAt, ttlSeconds: 319, expiresAt: madeAt + 319000, strikes: 0, userId: '' })
+    kv['reservation.noteSeen'] = true
+  }
+  const stores: Record<string, Record<string, string | number | boolean>> = { 'bicing.kv': kv }
   const vault: Record<string, string> = {}
   if (url.searchParams.get('acct') === 'demo') vault['smou.session'] = JSON.stringify({ accessToken: fakeJwt(), refreshToken: 'preview', userId: 'preview', email: 'owner@example.com', expiresAt: Date.now() + 86400000 })
   const seed = { persona: 'bicing', stores: stores, vault: vault, net: 'offline' }

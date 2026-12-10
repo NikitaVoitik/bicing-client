@@ -17,7 +17,15 @@ bun app/web-preview/capture.ts --route station --params '{"id":"1"}' --theme dar
 | `fav` | favourite station ids, comma separated |
 | `at` | `lat,lon`: location permission granted at that position |
 | `acct=demo` | a signed-in session whose account calls answer with preview stand-ins in `shim/net.ts` (never sent anywhere) |
-| `ride=1` | with `acct=demo`: an open ride, for the banner |
+| `ride=1` | with `acct=demo`: an open ride, for the banner (the map switches to docks) |
+| `reserve` | with `acct=demo`: what the mocked reservation call answers: `ok` (default), `aborted` (HTTP 200, status ABORTED), `http` (503), `network`, `timeout` |
+| `resv` | with `acct=demo`: a station id where a reservation is already held (`cat=mech` for a mechanical bike) |
+| `strikes`, `noted=1` | the strike count from the last answer; the "can't be cancelled" note already seen |
+| `view`, `type`, `walk` | settings: `bestbet`/`nearest` (sheet open at launch), `ebike`/`mechanical`, `5`/`15` |
+| `canReserve=0`, `canRentElectrical=0` | with `acct=demo`: the profile flags that gate Reserve |
 
 The public feeds (GBFS, the SMOU map feed, predictions) are live through the server's `/__proxy`, limited to those
-hosts. Every other request fails as if offline.
+hosts. Every other request fails as if offline. The reservation call is never sent anywhere: `shim/net.ts` answers it.
+
+`capture.ts` also takes `--tap "Label"` (repeatable) to tap a text before the shot and `--scrollto "Label"` to scroll a
+text into view.

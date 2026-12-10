@@ -1,4 +1,4 @@
-// The preview's network rule, installed before any app module loads.
+// The preview's network rule, installed before any app module loads. Nothing here ever calls the reservation endpoint.
 //   The public Bicing feeds (GBFS, the SMOU map feed, predictions) go through the preview server's /__proxy, so the
 //   map shows live data. Account calls never leave the page: with `acct=demo` they get the preview stand-ins below
 //   (for looking at the signed-in screens); otherwise they fail like a phone with no signal.
@@ -19,10 +19,35 @@ const DEMO: [RegExp, unknown][] = [
   [/\/customer\/v3\/profile\/trips/, { tripCount: 0, trips: [] }],
 ]
 
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status: status, headers: { 'content-type': 'application/json' } })
+}
+
+/**
+ * The reservation call, mocked. It never reaches Bicing: a real call makes a reservation that cannot be cancelled and
+ * adds a strike when it runs out. `reserve=` picks the answer: `ok` (default), `aborted` (HTTP 200 with
+ * status ABORTED, as captured), `http` (503), `network` (no connection) or `timeout` (no answer until the app gives up).
+ */
+async function mockReservation(init: RequestInit | undefined): Promise<Response> {
+  const sent = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as { stationId?: number; vehicleCategory?: string }
+  const outcome = urlParams.get('reserve') ?? 'ok'
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  const strikes = Number(urlParams.get('strikes') ?? '0') || 0
+  if (outcome === 'network') throw new TypeError('Network request failed (preview: reserve=network)')
+  if (outcome === 'timeout') {
+    return new Promise<Response>((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
+  }
+  if (outcome === 'http') return json({ message: 'Service unavailable' }, 503)
+  if (outcome === 'aborted') return json({ reservationId: 1002, stationId: sent.stationId, reservationTimeStamp: null, reservationTtl: null, strikes: strikes, status: 'ABORTED', tripId: null, systemUid: null, vehicleCategory: sent.vehicleCategory })
+  return json({ reservationId: 1001, stationId: sent.stationId, reservationTimeStamp: new Date().toISOString(), reservationTtl: 319, strikes: strikes, status: null, tripId: null, systemUid: 'preview', vehicleCategory: sent.vehicleCategory })
+}
+
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   if (PUBLIC.some((prefix) => url.startsWith(prefix))) return real(`/__proxy?u=${encodeURIComponent(url)}`, init)
   if (urlParams.get('acct') === 'demo') {
+    if (/\/customer\/v3\/profile\/reservations$/.test(url) && init?.method === 'POST') return mockReservation(init)
+    if (/\/customer\/v3\/profile$/.test(url)) return json({ canReserve: urlParams.get('canReserve') !== '0', canRent: true, canRentElectrical: urlParams.get('canRentElectrical') !== '0' })
     for (const [pattern, body] of DEMO) if (pattern.test(url)) return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
   }
   throw new TypeError('Network request failed (web preview is offline for this host)')
