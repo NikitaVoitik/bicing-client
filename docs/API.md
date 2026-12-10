@@ -157,12 +157,33 @@ Response 200:
 - **There is no cancel.** The SMOU app has no cancel button, and no cancel call exists.
 - `GET /customer/v3/profile` carries `canReserve`, `canRent` and `canRentElectrical`, so gate the Reserve button on them.
 
-## 6. Not found yet: unlock / ride
+## 6. Unlock (captured 2026-12-10)
 
-Unlocking a bike, the active trip, ride history, and e-bike reservation live **only in the native SMOU app**, not in the web bundles.
-Clues:
-- GBFS exposes `_bluetooth_id` and `_ride_code_support` per station, so the unlock is probably BLE or a ride code typed at the dock.
-- `/pbscproxy/*` suggests SMOU proxies these calls to the PBSC customer API. PBSC's own `/customer/*` API returns `INVALID_API_KEY` without the app's key.
+Scanning the bike's QR code in the SMOU app sends one call. No bike lookup comes before it: the bike id comes straight from the QR code.
 
-The capture (section 4) confirms that ride state lives at PBSC: the app polls `customer/v3/profile/trips?open=True`.
-Unlock and reservation are expected under `customer/v3/…` as well, possibly with a BLE step. Both are pending a real ride through the capture proxy.
+```
+POST https://barcelona.publicbikesystem.net/customer/v3/bikes/{bikeId}/geofence-unlock
+Authorization: Bearer <SMOU token>
+x-api-key: <PBSC_API_KEY>
+Content-Type: application/json; charset=utf-8
+
+{"latitude": <phone lat>, "longitude": <phone lon>, "bluetoothMacList": []}
+```
+
+- `bikeId` is a 10-character lowercase hex string (for example `bf49a57dd6`), read from the QR code.
+- `bluetoothMacList` was empty: on this unlock the phone did no BLE scan, and the request still went through.
+- The phone's position goes in the body. The name suggests the server checks it against a geofence (the station).
+- Response, HTTP 200:
+  ```json
+  {"code": "QR_CODE_UNLOCK_REQUEST_SENT", "message": "Request sent to unlock using QR code."}
+  ```
+  This only says the request was sent to the bike. It is asynchronous, and the response doesn't say whether the bike actually unlocked.
+- The user had an active e-bike reservation from 8 minutes earlier. The unlock request doesn't mention it.
+
+## 7. Not found yet: active trip, ride end, unlock failures
+
+After the unlock the app made no further Bicing calls, so these are still missing:
+- What `customer/v3/profile/trips?open=True` returns while a trip is open. Before the unlock it was always `{"tripCount": 0, "trips": []}`.
+- How the app learns that the unlock succeeded or failed: probably by polling `trips?open=True`, or a push notification.
+- The response to a failed unlock: wrong place, bike unavailable, already riding.
+- The end of a ride: docking the bike ends it, so there may be no API call for it.
