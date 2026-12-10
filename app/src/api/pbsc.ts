@@ -68,10 +68,7 @@ export async function fetchSubscriptions(): Promise<Subscription[]> {
   })
 }
 
-/**
- * A ride. No trip has been seen with data yet, so every field is read from several likely names and may be missing;
- * `raw` keeps the object as it came.
- */
+/** A ride, from `customer/v3/profile/trips` (docs/API.md, section 7). `raw` keeps the object as it came. */
 export type Trip = {
   id: string
   startedAt?: number
@@ -79,47 +76,49 @@ export type Trip = {
   fromStation?: string
   toStation?: string
   durationSeconds?: number
-  /** e.g. ebike or mechanical, when the trip says. */
-  bikeType?: string
+  /** False once the bike is docked. */
+  open: boolean
+  /** In euros, once the ride has ended. */
+  price?: number
+  /** The number printed on the bike (`obcn`). */
+  bikeNumber?: string
+  bikeType?: 'ebike' | 'mechanical'
+  /** The e-bike's battery, 0 to 100. */
+  battery?: number
   raw: unknown
 }
 
-function pick(item: Record<string, unknown>, keys: string[]): unknown {
-  for (const key of keys) {
-    const value = item[key]
-    if (value !== undefined && value !== null && value !== '') return value
-  }
-  return undefined
+function num(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
-/** A station named in a trip, as a string id or name, or an object holding one. */
-function stationLabel(value: unknown): string | undefined {
-  if (typeof value === 'string' || typeof value === 'number') return tidyName(String(value))
-  if (typeof value === 'object' && value !== null) {
-    const inner = pick(value as Record<string, unknown>, ['name', 'stationName', 'id', 'stationId', 'station_id'])
-    if (typeof inner === 'string' || typeof inner === 'number') return tidyName(String(inner))
-  }
-  return undefined
+function stationName(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? tidyName(value) : undefined
 }
 
 export function decodeTrip(raw: unknown, index: number): Trip {
   const item = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
-  const startedAt = toMs(pick(item, ['startTime', 'start_time', 'startDate', 'start', 'checkoutTime', 'startedAt', 'beginTime']))
-  const endedAt = toMs(pick(item, ['endTime', 'end_time', 'endDate', 'end', 'checkinTime', 'endedAt', 'finishTime']))
-  const duration = pick(item, ['duration', 'durationSeconds', 'duration_seconds', 'tripDuration', 'elapsedTime'])
-  let durationSeconds = typeof duration === 'number' && Number.isFinite(duration) ? duration : undefined
-  // A duration far larger than the trip's span is in milliseconds.
-  if (durationSeconds !== undefined && startedAt !== undefined && endedAt !== undefined && durationSeconds > ((endedAt - startedAt) / 1000) * 10) durationSeconds /= 1000
-  if (durationSeconds === undefined && startedAt !== undefined && endedAt !== undefined) durationSeconds = (endedAt - startedAt) / 1000
-  const bike = pick(item, ['bikeType', 'vehicleType', 'bike_type', 'vehicle_type_id'])
+  const bike = typeof item.bike === 'object' && item.bike !== null ? (item.bike as Record<string, unknown>) : {}
+  const startedAt = toMs(item.startTime)
+  const endedAt = toMs(item.endTime)
+  const open = typeof item.open === 'boolean' ? item.open : endedAt === undefined
+  // An open trip reports `duration: 0`; count it from the start instead.
+  const duration = num(item.duration)
+  const propulsion = str(bike.propulsionType)
+  const battery = num(bike.batteryRsoc)
+  const price = num(item.finalPrice) ?? num(item.price)
   return {
-    id: str(pick(item, ['id', 'tripId', 'trip_id', 'rentalId'])) || `${startedAt ?? 'trip'}-${index}`,
+    id: str(item.tripId) || `${startedAt ?? 'trip'}-${index}`,
     startedAt: startedAt,
     endedAt: endedAt,
-    fromStation: stationLabel(pick(item, ['startStation', 'start_station', 'fromStation', 'startStationName', 'startStationId', 'origin'])),
-    toStation: stationLabel(pick(item, ['endStation', 'end_station', 'toStation', 'endStationName', 'endStationId', 'destination'])),
-    durationSeconds: durationSeconds,
-    bikeType: typeof bike === 'string' ? bike : undefined,
+    fromStation: stationName(item.startStationName),
+    toStation: stationName(item.endStationName),
+    durationSeconds: open ? undefined : duration ?? (startedAt !== undefined && endedAt !== undefined ? (endedAt - startedAt) / 1000 : undefined),
+    open: open,
+    price: open ? undefined : price,
+    bikeNumber: str(bike.obcn) || undefined,
+    bikeType: propulsion === '' ? undefined : propulsion === 'HUMAN' ? 'mechanical' : 'ebike',
+    battery: propulsion !== 'HUMAN' && battery !== undefined && battery > 0 ? battery : undefined,
     raw: raw,
   }
 }

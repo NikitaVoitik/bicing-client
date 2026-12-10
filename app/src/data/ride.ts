@@ -58,7 +58,7 @@ async function check(force = false): Promise<void> {
     const answer = await fetchTrips(true)
     rememberFirstTrip(answer.raw)
     // The most recent open trip, when there are several.
-    const open = answer.trips.reduce<Trip | undefined>((latest, trip) => (latest === undefined || (trip.startedAt ?? 0) > (latest.startedAt ?? 0) ? trip : latest), undefined)
+    const open = answer.trips.filter((trip) => trip.open).reduce<Trip | undefined>((latest, trip) => (latest === undefined || (trip.startedAt ?? 0) > (latest.startedAt ?? 0) ? trip : latest), undefined)
     set({ open: open, checkedAt: Date.now() })
   } catch (error) {
     if (error instanceof SignedOutError) set({ open: undefined, checkedAt: Date.now() })

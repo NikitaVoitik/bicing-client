@@ -25,8 +25,9 @@ export function RidesScreen() {
           <Group>
             {trips.map((trip, index) => {
               const when = trip.startedAt !== undefined ? `${day(trip.startedAt, now)}, ${clock(trip.startedAt)}` : 'Ride'
-              const route = [trip.fromStation, trip.toStation].filter((part) => part !== undefined).join(' to ')
-              return <GroupRow key={trip.id} title={when} subtitle={route !== '' ? route : undefined} value={trip.durationSeconds !== undefined ? duration(trip.durationSeconds) : trip.endedAt === undefined ? 'Open' : undefined} last={index === trips.length - 1} />
+              const path = [trip.fromStation, trip.toStation].filter((part) => part !== undefined).join(' to ')
+              const route = [path === '' ? undefined : path, trip.price !== undefined && trip.price > 0 ? `€${trip.price.toFixed(2)}` : undefined].filter((part) => part !== undefined).join(' · ')
+              return <GroupRow key={trip.id} title={when} subtitle={route !== '' ? route : undefined} value={trip.durationSeconds !== undefined ? duration(trip.durationSeconds) : trip.open ? 'Open' : undefined} last={index === trips.length - 1} />
             })}
           </Group>
         </View>

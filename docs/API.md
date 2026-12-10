@@ -180,10 +180,85 @@ Content-Type: application/json; charset=utf-8
   This only says the request was sent to the bike. It is asynchronous, and the response doesn't say whether the bike actually unlocked.
 - The user had an active e-bike reservation from 8 minutes earlier. The unlock request doesn't mention it.
 
-## 7. Not found yet: active trip, ride end, unlock failures
+## 7. Ride: open trip and ride end (captured 2026-12-10)
 
-After the unlock the app made no further Bicing calls, so these are still missing:
-- What `customer/v3/profile/trips?open=True` returns while a trip is open. Before the unlock it was always `{"tripCount": 0, "trips": []}`.
-- How the app learns that the unlock succeeded or failed: probably by polling `trips?open=True`, or a push notification.
+A second unlock was captured with the whole ride after it. The unlock call and its answer matched section 6 exactly.
+
+**The ride shows up within seconds.** The trip's `startTime` came 3 s after the unlock request, and the SMOU app's next poll 5 s later already listed it. That poll is the only signal that the unlock worked.
+
+```
+GET https://barcelona.publicbikesystem.net/customer/v3/profile/trips?open=True&period=thismonth
+```
+```json
+{
+  "tripCount": 1,
+  "trips": [{
+    "tripId": 145000000,
+    "bikeId": 3765,
+    "startTime": "2026-12-10T19:28:20Z",
+    "startStationName": "<STATION NAME IN CAPITALS>",
+    "startStationId": <id>,
+    "endTime": null, "endStationName": null, "endStationId": null,
+    "duration": 0,
+    "price": 0.0,
+    "open": true,
+    "canEndRideNow": false,
+    "bikeQrCode": "68f64368b8",
+    "bike": {
+      "id": 3765, "obcn": "1721", "qrCode": "68f64368b8", "model": "BOOST",
+      "propulsionType": "ELECTRIC_ASSIST", "formFactor": "BICYCLE",
+      "batteryRsoc": 82.0, "estimatedRange": 0.0, "maxRangeMeter": 0.0,
+      "msnbc": "P18698", "latitude": 0.0, "longitude": 0.0,
+      "canBeLocked": false, "supportsOverflow": false
+    },
+    "productId": 1, "productName": "Tarifa Plana",
+    "groupRideRole": "HOST",
+    "isTripInRemediation": null, "remediationEndTime": null, "unauthorizedParkingReason": null,
+    "hasBikeFaultReport": false
+  }]
+}
+```
+
+- `bike.qrCode` (also `bikeQrCode`) is the id the unlock call took. `bike.obcn` is the number painted on the bike.
+- `duration` stays `0` while the trip is open: count it from `startTime`.
+- `startStationName` is in capitals, like the GBFS names.
+- `propulsionType` for a mechanical bike has not been seen yet. GBFS calls it `human`.
+- While a trip is open the SMOU app polls `trips?open=True` about every 12 s. It also fetches the trip once by id:
+
+```
+GET https://barcelona.publicbikesystem.net/customer/v3/profile/trips/{tripId}
+```
+
+This returns the same object, without `hasBikeFaultReport`, plus `discount` and `finalPrice`.
+
+**Ending the ride makes no call.** Docking the bike ends it on Bicing's side. The next time the SMOU app opened, it fetched `trips/{tripId}` and got the trip back closed:
+
+```json
+{
+  "tripId": 145000000,
+  "startTime": "2026-12-10T19:28:20Z",
+  "endTime": "2026-12-10T19:49:11Z",
+  "endStationName": "<STATION NAME IN CAPITALS>",
+  "endStationId": <id>,
+  "duration": 1251,
+  "price": 0.4,
+  "open": false,
+  "co2Savings": 0.715217,
+  "discount": 0,
+  "finalPrice": 0.4,
+  "bike": { "batteryRsoc": 59.0, "…": "as above, without latitude and longitude" }
+}
+```
+
+- `duration` is in seconds and equals `endTime − startTime`.
+- `price` and `finalPrice` are in euros. This 21-minute e-bike ride on the flat-rate plan cost 0.40.
+- An ended trip drops out of `trips?open=True`, which goes back to `{"tripCount": 0, "trips": []}`.
+
+**Reservations aren't listed.** In everything captured, the SMOU app never asked for the user's reservations: it only creates them (section 5). A reservation made from another app doesn't appear in SMOU.
+
+## 8. Not found yet
+
 - The response to a failed unlock: wrong place, bike unavailable, already riding.
-- The end of a ride: docking the bike ends it, so there may be no API call for it.
+- What happens to an unlock when the trip never starts (bike jammed): presumably `trips?open=True` stays empty.
+- `propulsionType` for a mechanical bike.
+- The strike limit and its penalty.

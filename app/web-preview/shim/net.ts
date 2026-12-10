@@ -4,6 +4,11 @@
 //   (for looking at the signed-in screens); otherwise they fail like a phone with no signal.
 import { urlParams } from './env'
 
+/** An open trip shaped like the captured one (docs/API.md, section 7). */
+function openTrip(start: Date, station: string) {
+  return { tripId: 1, startTime: start.toISOString(), startStationName: station, endTime: null, duration: 0, price: 0, open: true, bike: { obcn: '1721', propulsionType: 'ELECTRIC_ASSIST', batteryRsoc: 82 } }
+}
+
 const real = globalThis.fetch.bind(globalThis)
 const PUBLIC = [
   'https://barcelona.publicbikesystem.net/customer/gbfs/',
@@ -18,8 +23,8 @@ const DEMO: [RegExp, unknown][] = [
   [/\/bicing-api\/bicing\/info\//, { planName: 'Tarifa Plana', status: 'ACTIVE', startTime: '2026-03-01T00:00:00Z', endTime: '2027-02-28T23:59:59Z', autoRenew: true, virtualKey: true, vinculationStatus: 'LINKED' }],
   [/\/customer\/v3\/profile\/keys/, [{ msnbc: 'preview-key', msnemb: '', type: 'VIRTUAL', activationStatus: 'ACTIVE' }]],
   [/\/customer\/v3\/profile\/subscriptions/, [{ id: 1, planId: 1, planName: 'Tarifa Plana', type: 'ANNUAL', startTime: '2026-03-01T00:00:00Z', endTime: '2027-02-28T23:59:59Z', maxBikes: 1, status: 'ACTIVE', autoRenew: true }]],
-  [/\/customer\/v3\/profile\/trips\?open=True/, urlParams.get('ride') === '1' ? { tripCount: 1, trips: [{ id: 'preview', startTime: new Date(Date.now() - 7 * 60000).toISOString(), startStation: { name: 'Pl. Catalunya' } }] } : { tripCount: 0, trips: [] }],
-  [/\/customer\/v3\/profile\/trips/, { tripCount: 0, trips: [] }],
+  [/\/customer\/v3\/profile\/trips\?open=True/, urlParams.get('ride') === '1' ? { tripCount: 1, trips: [openTrip(new Date(Date.now() - 7 * 60000), 'PL. CATALUNYA, 7')] } : { tripCount: 0, trips: [] }],
+  [/\/customer\/v3\/profile\/trips/, { tripCount: 1, trips: [{ tripId: 2, startTime: new Date(Date.now() - 26 * 3600000).toISOString(), endTime: new Date(Date.now() - 26 * 3600000 + 1251000).toISOString(), startStationName: 'PL. CATALUNYA, 7', endStationName: 'C/ MARINA, 199', duration: 1251, open: false, finalPrice: 0.4, bike: { obcn: '1721', propulsionType: 'ELECTRIC_ASSIST', batteryRsoc: 59 } }] }],
 ]
 
 function json(body: unknown, status = 200): Response {
@@ -69,7 +74,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (/\/customer\/v3\/profile\/reservations$/.test(url) && init?.method === 'POST') return mockReservation(init)
     if (/\/customer\/v3\/bikes\/[^/]+\/geofence-unlock$/.test(url) && init?.method === 'POST') return mockUnlock(init)
     if (unlocked && urlParams.get('unlockRide') === '1' && /\/customer\/v3\/profile\/trips\?open=True/.test(url)) {
-      return json({ tripCount: 1, trips: [{ id: 'preview-unlock', startTime: new Date().toISOString() }] })
+      return json({ tripCount: 1, trips: [openTrip(new Date(), 'PL. CATALUNYA, 7')] })
     }
     if (/\/customer\/v3\/profile$/.test(url)) return json({ canReserve: urlParams.get('canReserve') !== '0', canRent: true, canRentElectrical: urlParams.get('canRentElectrical') !== '0' })
     for (const [pattern, body] of DEMO) if (pattern.test(url)) return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })

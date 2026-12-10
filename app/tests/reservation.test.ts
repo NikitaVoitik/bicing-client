@@ -31,7 +31,7 @@ mock.module('nitro-mmkv', () => ({
   },
 }))
 
-const { decodeReservation, reserveBike } = await import('../src/api/pbsc')
+const { decodeReservation, decodeTrip, reserveBike } = await import('../src/api/pbsc')
 
 type Answer = () => Promise<Response>
 let answer: Answer = () => Promise.reject(new Error('no answer set'))
@@ -123,5 +123,43 @@ describe('the reservation store', () => {
     expect(store.getReservation().failure?.error.kind).toBe('aborted')
     expect(store.getReservation().strikes?.count).toBe(3)
     store.clearReservation()
+  })
+})
+
+// Rides live in this file too: Bun's module mocks are shared by every test file, so a second file's stand-ins would
+// replace the ones above.
+// Shaped like the trips captured on 2026-12-10 (docs/API.md, section 7), with other stations and ids.
+const bike = { id: 3000, obcn: '1721', qrCode: 'aa11bb22cc', model: 'BOOST', propulsionType: 'ELECTRIC_ASSIST', batteryRsoc: 82.0, latitude: 0.0, longitude: 0.0 }
+const open = { tripId: 1001, bikeId: 3000, startTime: '2026-12-10T19:28:20Z', startStationName: 'PL. CATALUNYA, 7', startStationId: 1, endTime: null, endStationName: null, endStationId: null, duration: 0, price: 0.0, open: true, canEndRideNow: false, bikeQrCode: 'aa11bb22cc', bike: bike }
+const ended = { ...open, endTime: '2026-12-10T19:49:11Z', endStationName: 'C/ MARINA, 199', endStationId: 2, duration: 1251, price: 0.4, open: false, finalPrice: 0.4, bike: { ...bike, batteryRsoc: 59.0 } }
+
+describe('decodeTrip', () => {
+  test('an open trip: no duration or price yet, the bike and where it started', () => {
+    const trip = decodeTrip(open, 0)
+    expect(trip.id).toBe('1001')
+    expect(trip.open).toBe(true)
+    expect(trip.startedAt).toBe(Date.parse('2026-12-10T19:28:20Z'))
+    expect(trip.endedAt).toBeUndefined()
+    expect(trip.durationSeconds).toBeUndefined()
+    expect(trip.price).toBeUndefined()
+    expect(trip.bikeNumber).toBe('1721')
+    expect(trip.bikeType).toBe('ebike')
+    expect(trip.battery).toBe(82)
+    expect(trip.fromStation).toBeDefined()
+    expect(trip.toStation).toBeUndefined()
+  })
+  test('an ended trip: duration in seconds, price, both stations', () => {
+    const trip = decodeTrip(ended, 0)
+    expect(trip.open).toBe(false)
+    expect(trip.durationSeconds).toBe(1251)
+    expect(trip.price).toBe(0.4)
+    expect(trip.endedAt).toBe(Date.parse('2026-12-10T19:49:11Z'))
+    expect(trip.toStation).toBeDefined()
+  })
+  test('a trip without the open flag is open until it has an end time', () => {
+    const { open: _drop, ...rest } = ended
+    expect(decodeTrip(rest, 0).open).toBe(false)
+    const { open: _drop2, ...restOpen } = open
+    expect(decodeTrip(restOpen, 0).open).toBe(true)
   })
 })

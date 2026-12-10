@@ -22,7 +22,8 @@ export function RideBanner() {
     return () => clearInterval(timer)
   }, [open])
   if (open === undefined) return null
-  const from = open.fromStation !== undefined ? `from ${open.fromStation}` : undefined
+  const bike = open.bikeNumber !== undefined ? `${open.bikeType === 'mechanical' ? 'Bike' : 'E-bike'} ${open.bikeNumber}` : undefined
+  const from = [bike, open.fromStation !== undefined ? `from ${open.fromStation}` : undefined].filter((part) => part !== undefined).join(' · ') || undefined
   return (
     <View layout={{ marginHorizontal: gutter, marginBottom: 8, minHeight: 52, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }} style={{ background: theme.accent, cornerRadius: radius.card, cornerCurve: 'continuous' }}>
       <Icon name="bike" size={22} color={theme.onAccent} />
