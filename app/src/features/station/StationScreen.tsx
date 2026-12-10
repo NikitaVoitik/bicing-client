@@ -5,6 +5,7 @@ import { restoreFavourites, getFavourites, toggleFavourite, useFavourites } from
 import { useLocation } from '../../data/location'
 import { likelihood, useStationPredictions, type Likelihood } from '../../data/predictions'
 import { usePrefs } from '../../data/prefs'
+import { useReservation } from '../../data/reservation'
 import { arrivalOffset, bikesOf, chanceOf, forecastPercent, walkMinutes } from '../../data/ranking'
 import { isInService, useLiveRefresh, useStations, type StationLive } from '../../data/stations'
 import { ago, clock, distance, stationName } from '../../lib/format'
@@ -42,6 +43,18 @@ export function StationScreen({ route, navigation }: ScreenProps<'Station'>) {
   const live = stations.live.get(id)
   const favourite = favourites.includes(id)
   const predictions = useStationPredictions(id, now)
+  const reservation = useReservation()
+
+  // A refusal's message and its ways on fill most of a half sheet and would hide the counts, so the sheet opens to full
+  // height while it shows. It stays full through a retry (the failure clears while the request runs) and goes back to
+  // half once the refusal is dismissed or a reservation is made.
+  const refusedHere = reservation.failure?.stationId === id
+  const [tall, setTall] = useState(false)
+  if (refusedHere && tall === false) setTall(true)
+  else if (tall && refusedHere === false && reservation.pending === undefined) setTall(false)
+  useEffect(() => {
+    navigation.setOptions({ sheetAllowedDetents: tall ? [1] : HALF_SHEET.sheetAllowedDetents })
+  }, [tall])
 
   if (info === undefined) {
     return (

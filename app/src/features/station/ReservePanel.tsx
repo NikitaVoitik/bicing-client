@@ -200,20 +200,20 @@ function FailureCard({ station, live, category, error, canRentElectrical, busy, 
   const next = rankBestBet({ info: stations.info, live: stations.live, origin: origin }, prefs.bikeType, predictions, NEXT_BEST_WALK, 1, station.id)[0]
   const nextPlan = next !== undefined ? reservePlan(next.live, prefs.bikeType, canRentElectrical) : undefined
   return (
-    <View layout={{ gap: 10 }}>
-      <View layout={{ paddingHorizontal: 16, paddingVertical: 14, gap: 6, borderWidth: 1.5 }} style={{ background: theme.surface, borderColor: theme.bad, cornerRadius: radius.card, cornerCurve: 'continuous' }}>
+    <View layout={{ gap: 8 }}>
+      <View layout={{ paddingHorizontal: 14, paddingVertical: 12, gap: 4, borderWidth: 1.5 }} style={{ background: theme.surface, borderColor: theme.bad, cornerRadius: radius.card, cornerCurve: 'continuous' }}>
         <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Txt size={16} weight="bold" color={theme.badText}>
             {'!'}
           </Txt>
-          <Txt size={16} weight="semibold" color={theme.badText} lines={2} layout={{ flex: 1 }}>
+          <Txt size={15.5} weight="semibold" color={theme.badText} lines={2} layout={{ flex: 1 }}>
             {words.title}
           </Txt>
           <Pressable onPress={dismissFailure} feedback={false} layout={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center', marginVertical: -6, marginRight: -6 }}>
             <Icon name="close" size={16} color={theme.text2} />
           </Pressable>
         </View>
-        <Txt size={14} tone="text2" lineHeight={19}>
+        <Txt size={13.5} tone="text2" lineHeight={18}>
           {`${words.body} You asked for ${article(category)}.`}
         </Txt>
       </View>
