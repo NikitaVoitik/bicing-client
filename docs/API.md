@@ -135,9 +135,28 @@ x-api-key: <PBSC_API_KEY>     # static, built into the app
 - `GET https://api.bsmsa.eu/ext/srvl/bsm/smou/maps/api-pois/bicing/stations/availability` returns 547 stations: `{stationId, obcn, bikesAvailable, mechanicalBikesAvailable, electricBikesAvailable, bikesDisabled, docksAvailable, docksDisabled, status, lastUpdate}`. The app polls it every 15 s.
 - `GET https://api.bsmsa.eu/ext/srvl/bsm/smou/maps/geoserver/maas/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=maas:POI_BICING_V1&outputFormat=application/json` returns GeoJSON. `POI_AMBICI_V1` is the AMBici (metropolitan nextbike) network. This is the GeoServer the `map.layer.*` configs point at.
 
-## 5. Not found yet: unlock / ride / reservation
+## 5. Reservation (captured 2026-12-10)
 
-Unlocking a bike, the active trip, ride history, and e-bike reservation all live **only in the native SMOU app**, not in the web bundles.
+`POST https://barcelona.publicbikesystem.net/customer/v3/profile/reservations`
+Headers: the same as the other PBSC calls (`Authorization: Bearer <smou token>`, `x-api-key`, JSON body).
+```json
+{"stationId": 281, "vehicleCategory": "ELECTRICAL_BIKE"}
+```
+Response 200:
+```json
+{"reservationId": 28582530, "stationId": 281, "reservationTimeStamp": "2026-12-10T07:50:22.16Z",
+ "reservationTtl": 319, "strikes": 0, "status": null, "tripId": null,
+ "systemUid": "<uuid>", "vehicleCategory": "ELECTRICAL_BIKE"}
+```
+- `reservationTtl` is in seconds (about 5 min). The client must count it down; the app polls no status after reserving.
+- `strikes` is most likely a penalty counter for reservations that expire.
+- `GET /customer/v3/profile` carries `canReserve`, `canRent` and `canRentElectrical`, so gate the Reserve button on them.
+- The mechanical value of `vehicleCategory` is not seen yet; it is probably `MECHANICAL_BIKE`.
+- Cancel and unlock are not captured yet.
+
+## 6. Not found yet: unlock / ride / cancel reservation
+
+Unlocking a bike, the active trip, ride history, and e-bike reservation live **only in the native SMOU app**, not in the web bundles.
 Clues:
 - GBFS exposes `_bluetooth_id` and `_ride_code_support` per station, so the unlock is probably BLE or a ride code typed at the dock.
 - `/pbscproxy/*` suggests SMOU proxies these calls to the PBSC customer API. PBSC's own `/customer/*` API returns `INVALID_API_KEY` without the app's key.
