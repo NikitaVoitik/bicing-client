@@ -91,7 +91,7 @@ There is no certificate pinning; all of this was seen in clear.
 ### App login (two-step, with a verification code)
 Common headers:
 ```
-Authorization: Basic base64("app_P1:<APP_CLIENT_SECRET>")   # app client, static
+Authorization: Basic base64("app_P1:<APP_CLIENT_SECRET>")   # app client, static; value in app/src/config.ts
 x-deviceId: i-iPhone14,5
 Content-Type: application/x-www-form-urlencoded
 ```
@@ -109,7 +109,7 @@ The `web:secret` client (section 2) skips step 1. Whether it can skip it for acc
 ```
 GET https://barcelona.publicbikesystem.net/customer/v3/<path>
 Authorization: Bearer <SMOU access_token>
-x-api-key: <PBSC_API_KEY>     # static, built into the app
+x-api-key: <PBSC_API_KEY>     # static, built into the app; value in app/src/config.ts
 ```
 | path | returns |
 |---|---|

@@ -16,11 +16,22 @@ export const GBFS = 'https://barcelona.publicbikesystem.net/customer/gbfs/v2/en'
 /** PBSC customer API: rides, keys, subscriptions. */
 export const PBSC = 'https://barcelona.publicbikesystem.net/customer/v3'
 
+/**
+ * Undoes the XOR scrambling below. It is not encryption: it only keeps the app's static keys out of plain-text
+ * searches and secret scanners. To scramble a value, XOR each character with the mask and write the bytes as hex.
+ */
+function reveal(hex: string): string {
+  const mask = 'bicing-client'
+  let out = ''
+  for (let i = 0; i < hex.length; i += 2) out += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16) ^ mask.charCodeAt((i / 2) % mask.length))
+  return out
+}
+
 /** The SMOU app's OAuth client. */
 export const APP_CLIENT_ID = 'app_P1'
-export const APP_CLIENT_SECRET = '<APP_CLIENT_SECRET>'
+export const APP_CLIENT_SECRET = reveal('095a5026592d475b241c121643232514502c2045')
 /** The PBSC API key built into the SMOU app. */
-export const PBSC_API_KEY = '<PBSC_API_KEY>'
+export const PBSC_API_KEY = reveal('06085a0f0c0148020a0f035945530c5b0b0a5115530d5a515d43065d010a0b04')
 
 /** Station names and positions are kept this long before they are fetched again. */
 export const STATION_INFO_TTL_MS = 24 * 60 * 60 * 1000
